@@ -11,6 +11,9 @@
 
 ---
 
+> [!NOTE]
+> This is a clone of [sofianeelhor/PKForge](https://github.com/sofianeelhor/PKForge) at **v3.3.2**, kept here to build the signed Android APK — see [Releases](../../releases). All credit for PKForge goes to its author.
+
 A Pokémon save editor and cross-generation Bank for Android: buttons and both screens on
 a handheld like the AYN Thor, a layout of its own for touch on a phone or a tablet.
 Built on [PKHeX.Core](https://github.com/kwsch/PKHeX) with the
