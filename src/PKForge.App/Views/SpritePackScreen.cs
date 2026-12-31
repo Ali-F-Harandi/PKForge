@@ -31,6 +31,7 @@ public sealed partial class SpritePackScreen : IPadHandler
     private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Dictionary<int, SKImage?> _fronts = [];
     private readonly Dictionary<int, SKImage?> _icons = [];
+    private readonly Dictionary<string, SKImage?> _gameFronts = [];
     private readonly Dictionary<string, SKImage?> _items = [];
     private IReadOnlyList<SpritePackDownloader.PackStatus> _packs = [];
     private SpritePackHits? _hits;
@@ -119,6 +120,30 @@ public sealed partial class SpritePackScreen : IPadHandler
         return _icons[species] = Kit.SubsetOf(whole, bounds.IsEmpty ? cell : bounds);
     }
 
+    // Well-known faces to stand for a game's pack on its card; the ones that game drew, first.
+    private static readonly int[] GameSampleIds = [25, 6, 94, 149, 448, 150];
+
+    /// <summary>A pack's size as its card tells it: megabytes, or gigabytes once it crosses one.</summary>
+    private static string SizeOf(long bytes) =>
+        bytes >= 1L << 30 ? $"~{bytes / (double)(1L << 30):0.#} GB" : $"~{Math.Max(1, bytes >> 20)} MB";
+
+    /// <summary>One of this game's own sprites, shown large on its card (its first frame when it is animated).</summary>
+    private SKImage? GameFront(VersionSprites.Game game, int species)
+    {
+        var key = $"{game.Key}-{species}";
+        if (_gameFronts.TryGetValue(key, out var cached)) return cached;
+        if (_sprites is null) return null;
+        if (!_sprites.TryGetVersionSprite(game, new SpriteLook(species, 0, false), Redraw, out var bitmap)) return null;
+        return _gameFronts[key] = bitmap is null ? null : SKImage.FromBitmap(bitmap);
+    }
+
+    /// <summary>
+    /// A game's card shows that game's own sprites once its pack is here; until then Showdown's
+    /// box icons stand in (as the BDSP card does), so a scroll never fetches from the network.
+    /// </summary>
+    private IReadOnlyList<SKImage?> GameSamples(VersionSprites.Game game, bool installed) =>
+        [.. GameSampleIds.Where(species => VersionSprites.HoldsSprite(game, species)).Take(4).Select(species => installed ? GameFront(game, species) : Icon(species, bdsp: false))];
+
     private void Redraw() => MainThread.BeginInvokeOnMainThread(() => { _board?.Stir(); _canvas.InvalidateSurface(); });
 
     private SpritePackCard Card(SpritePackDownloader.PackStatus pack)
@@ -128,10 +153,11 @@ public sealed partial class SpritePackScreen : IPadHandler
         {
             SpritePackDownloader.ItemIcons => [.. ItemSamples.Select(Item)],
             SpritePackDownloader.OldSprites => [.. OldSamples.Select(Front)],
+            _ when SpritePackDownloader.GamePack(pack.Name) is { } game => GameSamples(game, pack.Installed),
             _ => [.. IconSamples.Select(s => Icon(s, pack.Installed))],
         };
         var running = _running == pack.Name;
-        return new SpritePackCard(pack.Name, pack.About, $"~{Math.Max(1, pack.Bytes >> 20)} MB", pack.Installed, stateText, samples,
+        return new SpritePackCard(pack.Name, pack.About, SizeOf(pack.Bytes), pack.Installed, stateText, samples,
             running ? _progress : null, running ? _progressText ?? "Starting…" : null);
     }
 
@@ -265,10 +291,11 @@ public sealed partial class SpritePackScreen : IPadHandler
         try
         {
             sure = await PadMenu.ConfirmAsync(_host, $"Delete {pack.Name}?",
-                $"Frees about {Math.Max(1, pack.Bytes >> 20)} MB." + pack.Name switch
+                $"Frees {SizeOf(pack.Bytes)}." + pack.Name switch
                 {
                     SpritePackDownloader.ItemIcons => " Item icons will need a connection.",
                     SpritePackDownloader.OldSprites => " Nothing in PKForge changes.",
+                    _ when SpritePackDownloader.GamePack(pack.Name) is not null => " The Bank loads these sprites online again.",
                     _ => " Boxes go back to the pixel sprites.",
                 },
                 "Delete");
@@ -302,5 +329,7 @@ public sealed partial class SpritePackScreen : IPadHandler
     {
         foreach (var image in _icons.Values) image?.Dispose();
         _icons.Clear();
+        foreach (var image in _gameFronts.Values) image?.Dispose();
+        _gameFronts.Clear();
     }
 }

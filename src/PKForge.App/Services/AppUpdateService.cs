@@ -13,7 +13,8 @@ namespace PKForge.App.Services;
 /// Auto-check failures stay silent; manual checks surface their error in the status bar.</summary>
 public sealed class AppUpdateService
 {
-    private const string LatestUrl = "https://api.github.com/repos/sofianeelhor/PKForge/releases/latest";
+    // This fork's own releases: it updates itself, with the fork's key, over its own installs.
+    private const string LatestUrl = "https://api.github.com/repos/Ali-F-Harandi/PKForge/releases/latest";
     private const string SkippedVersionKey = "update_skipped_version";
     private static readonly HttpClient Http = new(new SocketsHttpHandler
     {
@@ -36,7 +37,7 @@ public sealed class AppUpdateService
         using var request = new HttpRequestMessage(HttpMethod.Get, LatestUrl);
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
         request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
-        request.Headers.UserAgent.ParseAdd($"PKForge/{AppInfo.Current.VersionString} (+https://github.com/sofianeelhor/PKForge)");
+        request.Headers.UserAgent.ParseAdd($"PKForge/{AppInfo.Current.VersionString} (+https://github.com/Ali-F-Harandi/PKForge)");
 
         using var response = await Http.SendAsync(request, checkTimeout.Token).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();

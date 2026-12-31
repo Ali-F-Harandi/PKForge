@@ -7,6 +7,9 @@ namespace PKForge.Domain;
 /// </summary>
 public static class VersionSprites
 {
+    /// <summary>Where every game folder lives, in PokeAPI's sprites repository.</summary>
+    public const string Base = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/";
+
     /// <param name="Key">Stable id, stored with a player's choice.</param>
     /// <param name="Short">The tile's label.</param>
     /// <param name="Folder">Under PokeAPI's "sprites/pokemon/versions/".</param>
@@ -141,8 +144,56 @@ public static class VersionSprites
         var stem = Stem(look);
         var shiny = look.Shiny && game.HasShiny;
         var female = look.Traits.Female && game.HasFemale && HasFemaleArt(look) && game.Holds(stem, female: true);
+        return FileOf(game, stem, shiny, female);
+    }
+
+    /// <summary>How <see cref="File"/> names one id's file, told apart the same way for every caller.</summary>
+    private static (string Path, string CacheName) FileOf(Game game, string stem, bool shiny, bool female)
+    {
         var path = $"{game.Folder}/{(game.Transparent ? "transparent/" : "")}{(shiny ? "shiny/" : "")}{(female ? "female/" : "")}{stem}.{game.Extension}";
         return (path, $"{game.Key}-{stem}{(female ? "-f" : "")}{(shiny ? "-s" : "")}.{game.Extension}");
+    }
+
+    /// <summary>Whether this game's folder holds a front sprite for the species' id.</summary>
+    public static bool HoldsSprite(Game game, int id) => game.Holds(
+        id.ToString(System.Globalization.CultureInfo.InvariantCulture), female: false);
+
+    /// <summary>
+    /// Every file a game's pack holds — front, shiny and female sprites for every id its folder
+    /// covers, exactly the files the Bank's tiles can ask for — each with the name it keeps in the
+    /// on-device cache. A pack download fetches these; a pack delete drops them.
+    /// </summary>
+    public static IEnumerable<(string Path, string CacheName)> Files(Game game)
+    {
+        var (front, female) = VersionSpriteCoverage.Ranges.TryGetValue(game.Key, out var held) ? held : ("", "");
+        var femaleIds = OfIds(female).ToHashSet();
+        foreach (var id in OfIds(front))
+        {
+            var stem = id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            yield return FileOf(game, stem, shiny: false, female: false);
+            if (game.HasShiny)
+                yield return FileOf(game, stem, shiny: true, female: false);
+            if (game.HasFemale && femaleIds.Contains(id))
+                yield return FileOf(game, stem, shiny: false, female: true);
+        }
+    }
+
+    /// <summary>The ids a coverage range string lists, as they are written there.</summary>
+    private static IEnumerable<int> OfIds(string ranges)
+    {
+        foreach (var part in ranges.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var dash = part.IndexOf('-');
+            if (dash < 0)
+            {
+                yield return int.Parse(part, System.Globalization.CultureInfo.InvariantCulture);
+                continue;
+            }
+            var low = int.Parse(part[..dash], System.Globalization.CultureInfo.InvariantCulture);
+            var high = int.Parse(part[(dash + 1)..], System.Globalization.CultureInfo.InvariantCulture);
+            for (var id = low; id <= high; id++)
+                yield return id;
+        }
     }
 
     /// <summary>

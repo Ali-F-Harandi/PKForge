@@ -19,7 +19,8 @@ internal static class AboutCard
 
     private static ColorTheme T => ColorTheme.Current;
 
-    internal const string Site = "github.com/sofianeelhor/pkforge", Tagline = "Pokémon save manager and bank";
+    // This fork's build site; the people below made PKForge itself.
+    internal const string Site = "github.com/ali-f-harandi/pkforge", Tagline = "Pokémon save manager and bank";
     internal static readonly IReadOnlyList<(string What, string Who)> People = [("Developer", "@22sh"), ("Design", "@spritedmistery"), ("Music", "Anti"), ("Sounds", "@leaf.bro")];
     internal static readonly IReadOnlyList<string> Credits = ["Engine: PKHeX · Interface art: PKSM (GPL-3)", "Sprites © Nintendo · Creatures · Game Freak"];
 

@@ -2,13 +2,18 @@ using SkiaSharp;
 
 namespace PKForge.App.Views;
 
-// The packs for the fingers: a shelf each, with what it can do on it.
+// The packs for the fingers: a shelf each, with what it can do on it. More packs than the
+// screen holds: the shelves scroll under the finger (drag, flick or the thumb by the edge).
 public sealed partial class SpritePackScreen
 {
     private TouchBoard? _board;
     private PadFrame? _frame;
+    private RowSheet? _sheet;
 
     private TouchBoard Board => _board ??= new(_canvas, Redraw) { Busy = () => _busyMenu || _isClosed };
+
+    /// <summary>Where the shelves begin and end on the page (the 360-high model the lean sheet draws in).</summary>
+    private const float ShelfTop = 54f, ShelfBottom = 354f, ShelfTall = 86f;
 
     private void PaintTouch(TouchArt a)
     {
@@ -21,8 +26,24 @@ public sealed partial class SpritePackScreen
             var (told, size) = TouchArt.Sized(_note, s.Width - 330);
             a.A.Text(told, s.Width - 16, 25, t.Rim, size, SKTextAlign.Right, t.Shade);
         }
-        var tall = MathF.Min(138, 300f / Math.Max(1, _packs.Count));
-        for (var i = 0; i < _packs.Count; i++) Shelf(s, i, 54 + i * tall, 54 + (i + 1) * tall - 6);
+
+        // The shelves share the screen, and past its foot they scroll: the whole page counts.
+        var pitch = MathF.Min(ShelfTall, (ShelfBottom - ShelfTop) / Math.Max(1, _packs.Count));
+        var sheet = _sheet ??= new RowSheet(_canvas.Dispatcher);
+        var spread = s.V(360) / 360; // touch units for one of the page model's
+        var from = sheet.Lay(a, _packs.Count, s.V(ShelfTop), s.V(ShelfBottom), s.V(_packs.Count * pitch), y => s.End(y / spread) - 20, slim: false);
+        var first = ShelfTop + (s.V(ShelfTop) - from) / spread;
+        RowSheet.Within(a, s.V(ShelfTop), s.V(ShelfBottom), c =>
+        {
+            var lean = new LeanSheet(c);
+            for (var i = 0; i < _packs.Count; i++)
+            {
+                var y0 = first + i * pitch;
+                if (y0 + pitch < ShelfTop || y0 > ShelfBottom) continue;
+                Shelf(lean, i, y0, y0 + pitch - 6);
+            }
+        });
+        sheet.Rail(a, s.Para(s.Width - 30, s.Width - 4, ShelfTop, ShelfBottom));
         a.Back(Close);
         _frame?.Paint(a);
     }

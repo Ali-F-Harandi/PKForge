@@ -12,7 +12,9 @@
 ---
 
 > [!NOTE]
-> This is a clone of [sofianeelhor/PKForge](https://github.com/sofianeelhor/PKForge) at **v3.3.2**, kept here to build the signed Android APK — see [Releases](../../releases). All credit for PKForge goes to its author.
+> This is a fork of [sofianeelhor/PKForge](https://github.com/sofianeelhor/PKForge) at **v3.3.2**, kept here to build a signed Android APK — see [Releases](../../releases). All credit for PKForge goes to its author.
+>
+> **What this fork changes:** it installs *beside* the official app (its own package id `app.alifharandi.pkforge`, its own signing key, listed as *PKForge Ali*), and the sprite packs screen can download any game's whole sprite set (Red/Blue to Champions) to the device for offline use. It also fixes the Bank's sprite tiles offering Pokémon a game never drew (a Mega Beedrill "in Red/Blue"), which showed up missing. The in-app updater follows this fork's own releases.
 
 A Pokémon save editor and cross-generation Bank for Android: buttons and both screens on
 a handheld like the AYN Thor, a layout of its own for touch on a phone or a tablet.

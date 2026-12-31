@@ -70,6 +70,12 @@ public interface ISpriteService
 
     /// <summary>Forgets which looks had no add-on icon, after an add-on was downloaded.</summary>
     void ForgetAddOnLookups();
+
+    /// <summary>
+    /// Forgets which version sprites a game has none for (and what failed to fetch), after a game's
+    /// pack arrived on the device or was deleted: what a tile asks for is read again from disk.
+    /// </summary>
+    void ForgetVersionLookups();
 }
 
 public sealed class SpriteService : ISpriteService
@@ -244,7 +250,17 @@ public sealed class SpriteService : ISpriteService
     }
 
     private readonly Dictionary<string, DateTime> _versionRetryAfter = new(StringComparer.Ordinal);
-    private const string VersionsBase = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/";
+
+    public void ForgetVersionLookups()
+    {
+        lock (_gate)
+        {
+            // The packs screen may have brought (or removed) files a tile was told this device has none of.
+            foreach (var key in _cache.Keys.Where(key => key.StartsWith("ver-", StringComparison.Ordinal)).ToList())
+                _cache.Remove(key);
+            _versionRetryAfter.Clear();
+        }
+    }
 
     public bool TryGetVersionSprite(VersionSprites.Game game, SpriteLook look, Action onLoaded, out SKBitmap? sprite)
     {
@@ -270,7 +286,7 @@ public sealed class SpriteService : ISpriteService
                 if (!File.Exists(none))
                 {
                     await NetworkGate.WaitAsync().ConfigureAwait(false);
-                    try { await DownloadToDiskAsync(VersionsBase + path, diskPath, CancellationToken.None).ConfigureAwait(false); }
+                    try { await DownloadToDiskAsync(VersionSprites.Base + path, diskPath, CancellationToken.None).ConfigureAwait(false); }
                     finally { NetworkGate.Release(); }
                     using var decoded = SKBitmap.Decode(diskPath);
                     bitmap = decoded is null ? null : TrimToOpaque(decoded);

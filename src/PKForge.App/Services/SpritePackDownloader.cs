@@ -28,6 +28,26 @@ public sealed class SpritePackDownloader(ISpriteService sprites, IGameDataServic
     /// <summary>The name of what an older version's 600 MB pack left on this device.</summary>
     public const string OldSprites = "Old sprites";
 
+    /// <summary>The pack of one game's sprites, as the packs screen names it: the game's own name.</summary>
+    internal static VersionSprites.Game? GamePack(string name) =>
+        VersionSprites.Games.FirstOrDefault(game => game.Name == name);
+
+    /// <summary>The folder every game's pack keeps its files in, under the app's own data.</summary>
+    private static string VersionsFolder(string root) => Path.Combine(root, "versions");
+
+    private static string GameMarker(string root, string key) => Path.Combine(VersionsFolder(root), $"pack-{key}.done");
+
+    // What one game's whole pack adds up to (front, shiny and female files), sampled from the
+    // repository: the pixel generations are small, the 3D ones' pictures are animated and heavy.
+    private static readonly Dictionary<string, long> GamePackSizes = new(StringComparer.Ordinal)
+    {
+        ["rb"] = 102_472, ["yellow"] = 97_546, ["gold"] = 258_781, ["silver"] = 264_303, ["crystal"] = 263_926,
+        ["rs"] = 631_736, ["emerald"] = 633_360, ["frlg"] = 626_284, ["dp"] = 1_127_312, ["pt"] = 845_185,
+        ["hgss"] = 1_083_056, ["bw"] = 2_081_384, ["xy"] = 4_795_140, ["oras"] = 4_707_865,
+        ["usum"] = 392_236_680, ["lgpe"] = 503_848_554, ["swsh"] = 1_427_334_747, ["bdsp"] = 1_258_776_137,
+        ["pla"] = 788_224_538, ["sv"] = 2_120_712_649, ["za"] = 2_108_624_896, ["champions"] = 1_231_322_006,
+    };
+
     private const long ItemBytes = 1 << 20;
 
     // The pack of versions up to 3.2: battle animations and HOME pictures no screen shows anymore.
@@ -57,7 +77,7 @@ public sealed class SpritePackDownloader(ISpriteService sprites, IGameDataServic
     /// <summary>One pack as the sprite pack screen shows it: what it brings, its size, whether it is here.</summary>
     public sealed record PackStatus(string Name, string About, long Bytes, bool Installed);
 
-    /// <summary>The item icons, each add-on, then what an older version left. Reads the disk: call off the UI thread.</summary>
+    /// <summary>The item icons, each add-on, every game's sprites, then what an older version left. Reads the disk: call off the UI thread.</summary>
     public IReadOnlyList<PackStatus> Packs()
     {
         var root = FileSystem.AppDataDirectory;
@@ -67,6 +87,10 @@ public sealed class SpritePackDownloader(ISpriteService sprites, IGameDataServic
         };
         foreach (var addOn in AddOns)
             list.Add(new(addOn.Name, "Box icons for Brilliant Diamond and Shining Pearl.", addOn.Bytes, File.Exists(addOn.DoneMarker(root))));
+        foreach (var game in VersionSprites.Games)
+            list.Add(new(game.Name,
+                $"Every Pokémon as {game.Name} drew it, kept on this device for the Bank's sprite picks.",
+                GamePackSizes.GetValueOrDefault(game.Key, 0), File.Exists(GameMarker(root, game.Key))));
         if (OldFolders.Sum(folder => SizeOf(root, folder)) is > 0 and var old)
             list.Add(new(OldSprites, "PKForge doesn't use these anymore.", old, true));
         return list;
@@ -78,12 +102,17 @@ public sealed class SpritePackDownloader(ISpriteService sprites, IGameDataServic
         return path.Exists ? path.EnumerateFiles().Sum(file => file.Length) : 0;
     }
 
-    /// <summary>Downloads one pack: the item icons or an add-on.</summary>
+    /// <summary>Downloads one pack: the item icons, a game's sprites, or an add-on.</summary>
     public async Task RunPackAsync(string name, Action<string, double> onProgress, CancellationToken cancellationToken)
     {
         if (name == ItemIcons)
         {
             await FetchItemsAsync(onProgress, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+        if (GamePack(name) is { } game)
+        {
+            await FetchGamePackAsync(game, onProgress, cancellationToken).ConfigureAwait(false);
             return;
         }
         var root = FileSystem.AppDataDirectory;
@@ -100,13 +129,99 @@ public sealed class SpritePackDownloader(ISpriteService sprites, IGameDataServic
     }
 
     /// <summary>
+    /// Fetches every file a game's pack holds into the cache the Bank's tiles read, one file at a
+    /// time and resumable: whatever arrived stays, a stopped run skips it next time. A file the
+    /// repository does not hold is marked on the device, as a viewed tile would; the rest of the
+    /// pack keeps coming.
+    /// </summary>
+    private async Task FetchGamePackAsync(VersionSprites.Game game, Action<string, double> onProgress, CancellationToken cancellationToken)
+    {
+        var root = FileSystem.AppDataDirectory;
+        var folder = VersionsFolder(root);
+        var marker = GameMarker(root, game.Key);
+        if (File.Exists(marker)) return;
+
+        var files = VersionSprites.Files(game).ToList();
+        var needed = GamePackSizes.GetValueOrDefault(game.Key, files.Count * 2048L) + (64L << 20);
+        if (new DriveInfo(root).AvailableFreeSpace < needed)
+            throw new InvalidOperationException($"Not enough free space: about {needed >> 20} MB is wanted.");
+        Directory.CreateDirectory(folder);
+
+        var done = 0;
+        var fetched = 0;
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        await Parallel.ForEachAsync(files, new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = cancellationToken }, async (file, cancel) =>
+        {
+            var diskPath = Path.Combine(folder, file.CacheName);
+            if (!File.Exists(diskPath))
+            {
+                await DownloadOneAsync(http, VersionSprites.Base + file.Path, diskPath, cancel).ConfigureAwait(false);
+                Interlocked.Increment(ref fetched);
+            }
+            // A picture that just arrived beats a "none" an older viewing left behind.
+            TryDelete(diskPath + ".none");
+            var current = Interlocked.Increment(ref done);
+            if (current % 10 == 0 || current == files.Count)
+                onProgress($"{game.Name} · {current} / {files.Count}", (double)current / files.Count);
+        }).ConfigureAwait(false);
+
+        await File.WriteAllTextAsync(marker, "", cancellationToken).ConfigureAwait(false);
+        sprites.ForgetVersionLookups();
+        AppLog.Info("sprites", $"Game pack {game.Key}: {fetched} fetched, {done - fetched} already on the device");
+    }
+
+    /// <summary>Streams one sprite to a temporary file and renames it into place; a 404 leaves the marker a viewed tile would write.</summary>
+    private static async Task DownloadOneAsync(HttpClient http, string url, string diskPath, CancellationToken cancellationToken)
+    {
+        var temporary = diskPath + ".part";
+        try
+        {
+            using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                try { Directory.CreateDirectory(Path.GetDirectoryName(diskPath)!); File.WriteAllBytes(diskPath + ".none", []); } catch (IOException) { }
+                return;
+            }
+            response.EnsureSuccessStatusCode();
+            await using var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            await using var target = File.Create(temporary);
+            await source.CopyToAsync(target, cancellationToken).ConfigureAwait(false);
+            File.Move(temporary, diskPath, overwrite: true);
+        }
+        catch
+        {
+            try { File.Delete(temporary); } catch (IOException) { }
+            throw;
+        }
+    }
+
+    /// <summary>
     /// Removes a pack's files from this device, to free the space. Item icons come back one by
-    /// one when a screen shows them (online); an add-on's art stops being drawn until it is
-    /// downloaded again.
+    /// one when a screen shows them (online); a game's sprites load online again; an add-on's
+    /// art stops being drawn until it is downloaded again.
     /// </summary>
     public void DeletePack(string name)
     {
         var root = FileSystem.AppDataDirectory;
+        if (GamePack(name) is { } game)
+        {
+            var folder = VersionsFolder(root);
+            try
+            {
+                if (Directory.Exists(folder))
+                    foreach (var file in Directory.EnumerateFiles(folder))
+                        if (Path.GetFileName(file).StartsWith(game.Key + "-", StringComparison.Ordinal)
+                            || Path.GetFileName(file).StartsWith($"pack-{game.Key}.", StringComparison.Ordinal))
+                            TryDelete(file);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                AppLog.Warn("sprites", $"Deleting the {game.Name} pack: {error.Message}");
+            }
+            sprites.ForgetVersionLookups();
+            AppLog.Info("sprites", $"Player deleted the {game.Name} pack");
+            return;
+        }
         string[] folders;
         if (name == ItemIcons)
         {

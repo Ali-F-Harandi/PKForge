@@ -8,10 +8,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <ApplicationId>org.pkforge.app</ApplicationId>
-    <ApplicationTitle>PKForge</ApplicationTitle>
-    <ApplicationVersion>332</ApplicationVersion>
-    <ApplicationDisplayVersion>3.3.2</ApplicationDisplayVersion>
+    <!-- This fork installs beside the official PKForge (org.pkforge.app): its own Android
+         identity, signed with the fork's own key, so the two never meet on one device. -->
+    <ApplicationId>app.alifharandi.pkforge</ApplicationId>
+    <ApplicationTitle>PKForge Ali</ApplicationTitle>
+    <ApplicationVersion>3321</ApplicationVersion>
+    <ApplicationDisplayVersion>3.3.2.1</ApplicationDisplayVersion>
     <RuntimeIdentifiers>android-arm64</RuntimeIdentifiers>
     <!-- The music is read straight from the APK, which needs it stored, not compressed. -->
     <AndroidStoreUncompressedFileExtensions>.ogg;$(AndroidStoreUncompressedFileExtensions)</AndroidStoreUncompressedFileExtensions>

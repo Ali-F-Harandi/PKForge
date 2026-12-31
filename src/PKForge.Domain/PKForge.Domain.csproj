@@ -7,6 +7,10 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
+    <!-- The coverage table behind VersionSprites is tested for every game. -->
+    <InternalsVisibleTo Include="PKForge.Domain.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- Move/ability/item facts from PokeAPI (BSD-3), built by tools/DexFacts/build.py. -->
     <EmbeddedResource Include="Resources/dexfacts.tsv.gz" LogicalName="PKForge.Domain.dexfacts.tsv.gz" />
     <!-- PKHeX form -> PokeAPI HOME/Showdown sprite stems, built by tools/SpriteForms/build.py. -->
