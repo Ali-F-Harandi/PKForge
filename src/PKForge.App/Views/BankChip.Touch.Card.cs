@@ -7,7 +7,7 @@ using SkiaSharp.Views.Maui;
 namespace PKForge.App.Views;
 
 /// <summary>What a touch on the Pokémon's file does; null where it does nothing now.</summary>
-internal sealed record BankCardActs(Action? Cry = null, Action? Check = null, Action<int>? Tab = null, Action? Shiny = null, Action? Female = null, Action<int>? Wear = null);
+internal sealed record BankCardActs(Action? Cry = null, Action? Check = null, Action<int>? Tab = null, Action? Shiny = null, Action? Female = null, Action<int>? Wear = null, Action? Default = null);
 
 /// <summary>The boxes on the map: by group when there are some, the open one, and the one a hand is over.</summary>
 internal sealed record BankMap(IReadOnlyList<BankBoxSection> Runs, IReadOnlyList<ChipBox> Boxes, IReadOnlySet<int> Locked, int Open, int Hot, int Held, bool Adds);
@@ -351,11 +351,15 @@ internal sealed partial class BankChip
     {
         var (top, bottom) = (l.Split + 45, l.Height - 6);
         var look = shown.Summary?.Look ?? shown.Entry.Info.Look;
-        var tall = MathF.Min(54, (bottom - top - 3) / 2);
+        // Default, Shiny, Female: three ways when the species draws its females apart.
+        var ways = p.HasFemale ? 3 : 2;
+        var tall = MathF.Min(54, (bottom - top - 3) / ways);
         void Way(int i, string word, string icon, bool on, Action? flip) =>
             a.Button(l.Filed(10, 66, top + i * (tall + 3), top + i * (tall + 3) + tall), word, icon, flip, on ? TouchLook.Lit : flip is null ? TouchLook.Off : TouchLook.Cold, stacked: true);
-        Way(0, "Shiny", "icon_shiny", p.Shiny, acts.Shiny);
-        if (p.HasFemale) Way(1, "Female", "art_female", p.Female, acts.Female);
+        // Default first: back to its usual look, the way out of any pick.
+        Way(0, "Default", "art_reset", p.Default, acts.Default);
+        Way(1, "Shiny", "icon_shiny", p.Shiny, acts.Shiny);
+        if (p.HasFemale) Way(2, "Female", "art_female", p.Female, acts.Female);
         if (p.Games.Count == 0)
         {
             a.A.Text(look.Traits.Own is null ? "No game drew this one yet." : "Only its ROM hack drew this one.", l.E(top + 28) + 74, top + 28, TouchArt.Soft, shade: D.Shade);

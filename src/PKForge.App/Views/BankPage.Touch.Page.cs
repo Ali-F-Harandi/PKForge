@@ -158,7 +158,8 @@ public sealed partial class BankPage : ISystemBackHandler
             Tab: TabTouched,
             Shiny: picks ? () => SetPickShiny(!_pickShiny) : null,
             Female: picks ? () => SetPickFemale(!_pickFemale) : null,
-            Wear: picks ? i => { _pickCursor = i; SetPicked(); } : null), SpriteSheet, _padded);
+            Wear: picks ? i => { _pickCursor = i; SetPicked(); } : null,
+            Default: picks ? (Action)SetPickDefault : null), SpriteSheet, _padded);
     }
 
     // Those chosen, for the card; forgotten when anything changes.

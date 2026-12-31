@@ -28,7 +28,9 @@ public sealed partial class SpritePackScreen
         }
 
         // The shelves share the screen, and past its foot they scroll: the whole page counts.
-        var pitch = MathF.Min(ShelfTall, (ShelfBottom - ShelfTop) / Math.Max(1, _packs.Count));
+        // Each shelf keeps its own height however many packs there are: squeezed to fit the
+        // twenty-plus of them, one ran into the next and nothing could be read.
+        var pitch = ShelfTall;
         var sheet = _sheet ??= new RowSheet(_canvas.Dispatcher);
         var spread = s.V(360) / 360; // touch units for one of the page model's
         var from = sheet.Lay(a, _packs.Count, s.V(ShelfTop), s.V(ShelfBottom), s.V(_packs.Count * pitch), y => s.End(y / spread) - 20, slim: false);

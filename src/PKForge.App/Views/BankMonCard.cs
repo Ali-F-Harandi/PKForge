@@ -12,9 +12,10 @@ internal static class BankMonCard
     /// <param name="Dex">One Pokédex entry, wrapped, and the game it is from.</param>
     public sealed record Shown(BankEntry Entry, string SpeciesName, MonSummary? Summary, (List<string> Lines, string Version) Dex, bool CryPlaying);
 
-    /// <summary>The Sprites tab: the games on offer, the cursor, the variant shown, and the one in use.</summary>
+    /// <summary>The Sprites tab: the games on offer, the cursor, the variant shown, the one in use,
+    /// and whether it wears its default look (no game's art picked).</summary>
     public sealed record Picker(IReadOnlyList<VersionSprites.Game> Games, int Cursor, bool Shiny, bool Female, bool HasFemale,
-        bool Focused, VersionSprites.Game? InUse, bool InUseShiny, bool InUseFemale);
+        bool Focused, VersionSprites.Game? InUse, bool InUseShiny, bool InUseFemale, bool Default);
 
     /// <summary>The game a Pokémon came from: the part after "Autopilot ·", a save's game name, else its generation.</summary>
     public static string GameOf(BankEntryInfo info)
@@ -34,6 +35,8 @@ internal static class BankMonCard
         if (picking is { Focused: true } p && p.Cursor >= 0 && p.Cursor < p.Games.Count)
             return (p.Games[p.Cursor], look with { Shiny = p.Shiny, Traits = look.Traits with { Female = p.Female } });
         if (BankSpriteChoices.Applied(shown.Entry.Id, look) is { } chosen) return chosen;
+        // The player's own base: each game's own art, or the modern art everywhere.
+        if (!VersionArtSetting.OwnGame) return (null, look);
         return (VersionSprites.Own(shown.Entry.Info.SourceName, shown.Entry.Info.Generation), look);
     }
 }

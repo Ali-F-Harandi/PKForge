@@ -302,7 +302,7 @@ internal sealed partial class BankChip(ISpriteService sprites, Action redraw)
     }
 
     private static object? PickerKey(BankMonCard.Picker? p) =>
-        p is null ? null : (p.Cursor, p.Shiny, p.Female, p.HasFemale, p.Focused, p.Games.Count, (p.InUse?.Key, p.InUseShiny, p.InUseFemale));
+        p is null ? null : (p.Cursor, p.Shiny, p.Female, p.HasFemale, p.Focused, p.Games.Count, (p.InUse?.Key, p.InUseShiny, p.InUseFemale), p.Default);
 
     private static object? StageLook(BankScene scene)
     {
@@ -1166,6 +1166,11 @@ internal sealed partial class BankChip(ISpriteService sprites, Action redraw)
         }
         y += h + 27;
         x = page.File(y) + 42;
+        // ▲ wears its default again: the way out of a pick, on the pad as on touch.
+        a.Key("▲", x - 13, y - 1);
+        a.Text("Default", x, y);
+        a.Hits.Add(new ChipHit("default", 0, x - 24, x + 52, y - 10, y + 10));
+        x += 64;
         a.Key("Y", x - 13, y - 1);
         a.Text(p.Shiny ? "Normal" : "Shiny", x, y);
         a.Hits.Add(new ChipHit("shiny", 0, x - 24, x + 40, y - 10, y + 10));

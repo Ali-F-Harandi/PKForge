@@ -121,6 +121,8 @@ internal sealed partial class SettingsPage : TouchOverlay
     private Action Do(SettingsDeed deed, object? about = null) => () => _ = RunAsync(async () =>
     {
         if (!await _home.DoAsync(deed, about)) End(null);
+        // The pack screen ran over these settings: what is on the device may have changed.
+        else if (deed == SettingsDeed.SpritePacks) await CountPacksAsync();
     });
 
     /// <summary>Done once the settings are gone.</summary>

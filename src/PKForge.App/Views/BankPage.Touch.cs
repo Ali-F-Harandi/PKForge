@@ -214,6 +214,6 @@ public sealed partial class BankPage
     {
         if (hit.Kind == "menu" || hit.Kind.StartsWith("key:", StringComparison.Ordinal)) return true;
         if (_menu is not null) return false;
-        return hit.Kind is "tooth" or "title" or "cry" || _hand.Count == 0 && hit.Kind is "section" or "tool" or "tab" or "tabs" or "shiny" or "female" or "tile";
+        return hit.Kind is "tooth" or "title" or "cry" || _hand.Count == 0 && hit.Kind is "section" or "tool" or "tab" or "tabs" or "shiny" or "female" or "default" or "tile";
     }
 }

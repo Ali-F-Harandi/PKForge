@@ -22,14 +22,15 @@ internal sealed partial class SettingsPage
     private void Look(LeanSheet s)
     {
         var (a, t) = (s.A, DialTone.Current);
-        const float v = X + 158, tall = 44;
+        // Seven rows now: the page's 360 hold them at 38 tall, one game's own pitch of 41.
+        const float v = X + 158, tall = 38;
         s.Row(X, 6, 68, "How do you play?", "emu_linkboy");
         s.Values(v - 20, s.Out, 7, 67, ["Handheld", "Phone or tablet"], 1, _ => End((SettingsDeed.Handheld, null)), 24);
 
-        s.Row(X, 72, 72 + tall, "Color scheme", "px_palette", ColorTheme.Current.Name);
-        Schemes(s, v, 73, 71 + tall);
+        s.Row(X, Y(0), Y(0) + tall, "Color scheme", "px_palette", ColorTheme.Current.Name);
+        Schemes(s, v, Y(0) + 1, Y(0) + tall - 1);
 
-        float Y(int i) => 72 + i * 48;
+        float Y(int i) => 72 + i * 41;
         s.Row(X, Y(1), Y(1) + tall, "Box background", "art_boxes");
         s.Values(v, s.Out, Y(1) + 1, Y(1) + tall - 1, [.. Backgrounds.Select(b => b == StoragePaint.WallpaperStyle.Blue ? "Same as colors" : BoxBackground.Name(b))],
             Array.IndexOf(Backgrounds, BoxBackground.Style), i => Set(() => BoxBackground.Set(Backgrounds[i])));
@@ -52,16 +53,22 @@ internal sealed partial class SettingsPage
         var scales = UiScaleSetting.Choices;
         s.Values(v, s.Out, Y(4) + 1, Y(4) + tall - 1, [.. scales.Select(UiScaleSetting.Name)], Array.IndexOf(scales, UiScaleSetting.Percent), i => Set(() => Scale(scales[i])));
 
-        s.Row(X, Y(5), Y(5) + tall, "Sprite packs", "px_download");
-        if (_packs.Count == 0) return;
-        var wide = (s.End(Y(5) + tall / 2) - v) / _packs.Count;
-        for (var i = 0; i < _packs.Count; i++)
+        // Game-specific sprites on the Bank's cards: the art of the game each Pokémon came
+        // from (the usual way), or the modern art everywhere until a Sprites tab pick says else.
+        s.Row(X, Y(5), Y(5) + tall, "Game sprites", "art_showdown");
+        s.Values(v, s.Out, Y(5) + 1, Y(5) + tall - 1, ["Own game", "Modern"], VersionArtSetting.OwnGame ? 0 : 1, i => Set(() =>
         {
-            var pack = _packs[i];
-            s.Act(v + i * wide, i == _packs.Count - 1 ? s.Out : v + (i + 1) * wide - 3, Y(5) + 1, Y(5) + tall - 1, pack.Installed ? "art_legal" : "px_download",
-                pack.Name, Do(SettingsDeed.SpritePacks, pack.Name),
-                pack.Installed ? "Downloaded" : $"~{Math.Max(1, pack.Bytes >> 20)} MB");
-        }
+            VersionArtSetting.OwnGame = i == 0;
+            AppLog.Info("look", $"Player set the Bank's game sprites to {(i == 0 ? "each own game" : "modern")}");
+        }));
+
+        // One way in, whatever their number: the pack screen lists them all on scrolling shelves.
+        s.Row(X, Y(6), Y(6) + tall, "Sprite packs", "px_download");
+        var here = _packs.Count(pack => pack.Installed);
+        s.Act(v, s.Out, Y(6) + 1, Y(6) + tall - 1, "px_download",
+            _packs.Count == 0 ? "Reading what is here…" : $"{here} of {_packs.Count} on this device",
+            Do(SettingsDeed.SpritePacks),
+            _packs.Count == 0 ? "Every pack, for offline" : "Download for offline, or delete");
     }
 
     /// <summary>The color schemes themselves, in their three tones; today's first, then as many as fit, then all of them.</summary>
