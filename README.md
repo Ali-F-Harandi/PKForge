@@ -17,6 +17,8 @@
 > **What this fork changes:** it installs *beside* the official app (its own package id `app.alifharandi.pkforge`, its own signing key, listed as *PKForge Ali*), and the sprite packs screen can download any game's whole sprite set (Red/Blue to Champions) to the device for offline use. It also fixes the Bank's sprite tiles offering Pokémon a game never drew (a Mega Beedrill "in Red/Blue"), which showed up missing. The in-app updater follows this fork's own releases.
 >
 > **v3.3.2.2:** the packs screen's shelves kept their own height, so all twenty-plus packs read again and scroll; Settings › Look holds one *Sprite packs* way in (with what is on this device counted) instead of one cramped button per pack; a *Game sprites* setting chooses what a Pokémon wears before any pick — *Own game* (the usual) or *Modern* art everywhere; and the Sprites tab gained a *Default* (▲ on the pad), the visible way back to that look from any picked game's art.
+>
+> **v3.3.2.3:** the packs screen never really scrolled — its touch area was laid out in the screen's places where the page wants its own (and its rail the other way round), so no finger reached the sheet, and a tap on the last pack's way-on was read as a grab of the thumb. Both told right now: a drag or a flick slides the shelves from anywhere on them, the thumb rail runs straight by the edge, and the way-on keeps clear of the thumb's ground.
 
 A Pokémon save editor and cross-generation Bank for Android: buttons and both screens on
 a handheld like the AYN Thor, a layout of its own for touch on a phone or a tablet.

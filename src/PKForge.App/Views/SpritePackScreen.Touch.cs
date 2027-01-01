@@ -33,7 +33,9 @@ public sealed partial class SpritePackScreen
         var pitch = ShelfTall;
         var sheet = _sheet ??= new RowSheet(_canvas.Dispatcher);
         var spread = s.V(360) / 360; // touch units for one of the page model's
-        var from = sheet.Lay(a, _packs.Count, s.V(ShelfTop), s.V(ShelfBottom), s.V(_packs.Count * pitch), y => s.End(y / spread) - 20, slim: false);
+        // The rail runs straight by the screen's edge: the sheet tells where it stands in touch
+        // units, and the page's own End is told from its foot.
+        var from = sheet.Lay(a, _packs.Count, s.V(ShelfTop), s.V(ShelfBottom), s.V(_packs.Count * pitch), _ => s.Width - 30, slim: false);
         var first = ShelfTop + (s.V(ShelfTop) - from) / spread;
         RowSheet.Within(a, s.V(ShelfTop), s.V(ShelfBottom), c =>
         {
@@ -45,7 +47,9 @@ public sealed partial class SpritePackScreen
                 Shelf(lean, i, y0, y0 + pitch - 6);
             }
         });
-        sheet.Rail(a, s.Para(s.Width - 30, s.Width - 4, ShelfTop, ShelfBottom));
+        // The finger takes the shelf itself: Para tells the page's own places, from its cut to
+        // past its edge. Told in the screen's, the whole of it fell past the edge and nothing scrolled.
+        sheet.Rail(a, s.Para(-20, s.Out, ShelfTop, ShelfBottom));
         a.Back(Close);
         _frame?.Paint(a);
     }
@@ -94,8 +98,11 @@ public sealed partial class SpritePackScreen
         var (top, foot) = (m - 26, m + 26);
         var busy = _running is not null;
         if (!busy && pack.Installed) s.Act(cut, cut + 116, top, foot, "px_delete", "Delete", () => { _cursor = index; _ = DeleteAsync(); }, look: TouchLook.Red);
+        // While the shelves scroll, the thumb owns the screen's edge: the way-on ends short of
+        // its ground, so a touch on it is read as its own and never as the way-on's.
+        var edge = _sheet is { Moves: true } ? s.End(m) - 40 : s.Out;
         if (!pack.Installed || running)
-            s.Act(last, s.Out, top, foot, running ? null : "px_update", running ? "Stop" : "Download",
+            s.Act(last, edge, top, foot, running ? null : "px_update", running ? "Stop" : "Download",
                 busy && !running ? null : () => { _cursor = index; Primary(); }, look: running ? TouchLook.Cold : TouchLook.Lit, large: true);
     }
 }
