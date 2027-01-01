@@ -18,6 +18,8 @@
 >
 > **v3.3.2.2:** the packs screen's shelves kept their own height, so all twenty-plus packs read again and scroll; Settings › Look holds one *Sprite packs* way in (with what is on this device counted) instead of one cramped button per pack; a *Game sprites* setting chooses what a Pokémon wears before any pick — *Own game* (the usual) or *Modern* art everywhere; and the Sprites tab gained a *Default* (▲ on the pad), the visible way back to that look from any picked game's art.
 >
+> **v3.3.2.4:** the packs screen's shelves scrolled the wrong way — the thumb dragged down took the whole shelf down with it, off the page; they climb as the thumb goes down now, as every list does. And a save's own Pokémon wear their game's art too when *Game sprites* is *Own game*: the file's picture, the box's tiles and the party disc show Red/Blue's drawings in a Red save (and so on, from the pack on the device), where before only the Bank did; the modern art stays wherever the pack isn't there or the setting is *Modern*.
+>
 > **v3.3.2.3:** the packs screen never really scrolled — its touch area was laid out in the screen's places where the page wants its own (and its rail the other way round), so no finger reached the sheet, and a tap on the last pack's way-on was read as a grab of the thumb. Both told right now: a drag or a flick slides the shelves from anywhere on them, the thumb rail runs straight by the edge, and the way-on keeps clear of the thumb's ground.
 
 A Pokémon save editor and cross-generation Bank for Android: buttons and both screens on

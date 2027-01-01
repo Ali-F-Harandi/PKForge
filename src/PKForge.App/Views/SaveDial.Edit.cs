@@ -126,6 +126,8 @@ internal sealed record EditScene
     public required string Told { get; init; }
     public string More { get; init; } = "";
     public string? Game { get; init; }
+    /// <summary>The save's generation, so a ROM hack named after an older game is dressed as its own.</summary>
+    public int Generation { get; init; }
     /// <summary>Hidden Power's type and the potential's stars, on the page of the stats.</summary>
     public (int Type, int Stars)? Power { get; init; }
     /// <summary>A treat's five flavours, from spicy round to sour, in place of a picture.</summary>
@@ -343,7 +345,13 @@ internal sealed partial class SaveDial
         _lacks |= s.Item is { } waited && ChipItems.Of(waited, Redraw) is null;
         if (s.Preview is { } preview) Previewed(a, at, preview);
         else if (s.Flavors is { } flavors) Tastes(a, (PanelAt(at, 46) + at.Width) / 2 + 4, 50, 29, flavors);
-        else if (s.Look is { } look0) stop = Front(a, at, look0, s.IsEgg, default, top, (76, 98, x + ChipArt.Measure(s.Name, 16) + 6));
+        else if (s.Look is { } look0)
+        {
+            // Each game's own art, when the player chose that and the game's pack is on the device.
+            SKBitmap? own = null;
+            if (!s.IsEgg && VersionArtSetting.Of(s.Game, s.Generation) is { } worn && !sprites.TryGetVersionSprite(worn, look0, Redraw, out own)) _lacks = true;
+            stop = Front(a, at, look0, s.IsEgg, default, top, (76, 98, x + ChipArt.Measure(s.Name, 16) + 6), worn: own);
+        }
         else if (s.Item is { } item && ChipItems.Of(item, Redraw) is { } art)
         {
             var most = MathF.Floor(78f * 3 / Math.Max(art.Drawn.Width, art.Drawn.Height));

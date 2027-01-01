@@ -152,20 +152,20 @@ internal sealed partial class SaveDial
         if (s.Lifted.Contains(i))
         {
             using var ghost = new SKPaint { Color = SKColors.White.WithAlpha(64) };
-            Mon(a, slot, at.X, at.Y, step, s.Bdsp, ghost);
+            Mon(a, slot, at.X, at.Y, step, s.Bdsp, ghost, s.OwnArt);
             return;
         }
-        if (ringed) Ringed(a, slot, at.X, at.Y, step, s.Bdsp);
-        var tall = Mon(a, slot, at.X, at.Y, step, s.Bdsp);
+        if (ringed) Ringed(a, slot, at.X, at.Y, step, s.Bdsp, s.OwnArt);
+        var tall = Mon(a, slot, at.X, at.Y, step, s.Bdsp, worn: s.OwnArt);
         if (slot.IsShiny) a.Glyph(DialArt.Star, at.X + 14, at.Y - MathF.Min(24, tall / 2 + 4), Pksm.ShinyGold);
         var locked = s.Locked.Contains(i);
         if (locked) BoxGridRenderer.DrawPadlock(a.Canvas, SKRect.Create(ChipArt.Round(at.X + 11), ChipArt.Round(at.Y + 10), 8, 8));
         if (slot.HasItem) BoxGridRenderer.DrawHeldItemBadge(a.Canvas, SKRect.Create(at.X - 22, at.Y - 22, 44, 44), locked);
     }
 
-    private void Ringed(ChipArt a, SlotSummary slot, float x, float y, float step, bool bdsp)
+    private void Ringed(ChipArt a, SlotSummary slot, float x, float y, float step, bool bdsp, VersionSprites.Game? worn = null)
     {
-        foreach (var (dx, dy) in Around) Mon(a, slot, x + dx * step / 3, y + dy * step / 3, step, bdsp, MarkEdge);
+        foreach (var (dx, dy) in Around) Mon(a, slot, x + dx * step / 3, y + dy * step / 3, step, bdsp, MarkEdge, worn);
     }
 
     /// <summary>What stands over the box: the one chosen, or where what is held would go; and the slots to touch.</summary>
@@ -186,12 +186,12 @@ internal sealed partial class SaveDial
             using var faint = new SKPaint { Color = SKColors.White.WithAlpha(150) };
             var step = Grain(p);
             foreach (var trade in s.Trades)
-                if (trade.Slot >= 0 && trade.Slot < s.Slots.Count && TouchSlot(p, trade.Slot, s.Slots.Count) is var place) Mon(a.A, trade.Who, place.X, place.Y, step, s.Bdsp, faint);
+                if (trade.Slot >= 0 && trade.Slot < s.Slots.Count && TouchSlot(p, trade.Slot, s.Slots.Count) is var place) Mon(a.A, trade.Who, place.X, place.Y, step, s.Bdsp, faint, s.OwnArt);
             for (var j = 0; j < Math.Min(s.Landing.Count, s.Held.Count); j++)
             {
                 if (s.Landing[j] == over) continue;
                 var at = TouchSlot(p, s.Landing[j], s.Slots.Count);
-                Mon(a.A, s.Held[j], at.X, at.Y - (s.Slots[s.Landing[j]].Species is null || s.Lifted.Contains(s.Landing[j]) ? 0 : 16), step, s.Bdsp, faint);
+                Mon(a.A, s.Held[j], at.X, at.Y - (s.Slots[s.Landing[j]].Species is null || s.Lifted.Contains(s.Landing[j]) ? 0 : 16), step, s.Bdsp, faint, s.OwnArt);
             }
         });
         for (var i = 0; i < s.Slots.Count; i++)
@@ -284,13 +284,13 @@ internal sealed partial class SaveDial
                 Hot = s.TeamMarked.Contains(i) || over == i,
                 Tag = new TouchSpot(TouchOver.Team, i),
                 FaceKey = (member?.Slot.Look, member?.Slot.IsEgg, member?.Level, member?.Health, lifted, s.Bdsp),
-                Face = (b, at, lit) => On(b, () => TeamFace(b.A, p, place, member, at, lit, lifted, s.Bdsp)),
+                Face = (b, at, lit) => On(b, () => TeamFace(b.A, p, place, member, at, lit, lifted, s.Bdsp, s.OwnArt)),
             };
         }
         return slices;
     }
 
-    private void TeamFace(ChipArt a, TouchPage p, int i, DialMember? member, SKPoint at, bool lit, bool lifted, bool bdsp)
+    private void TeamFace(ChipArt a, TouchPage p, int i, DialMember? member, SKPoint at, bool lit, bool lifted, bool bdsp, VersionSprites.Game? worn = null)
     {
         var t = DialTone.Current;
         var up = lit ? 7 : 0;
@@ -317,7 +317,7 @@ internal sealed partial class SaveDial
         }
         var spot = p.At(false, p.Radius - 36 + (lit ? 6 : 0), degrees);
         using var ghost = lifted ? new SKPaint { Color = SKColors.White.WithAlpha(64) } : null;
-        Mon(a, member.Slot, spot.X + dx, spot.Y + dy, Grain(p), bdsp, ghost);
+        Mon(a, member.Slot, spot.X + dx, spot.Y + dy, Grain(p), bdsp, ghost, worn);
         if (!member.Slot.IsEgg)
         {
             // Over the picture: a wide one would hide it.
@@ -339,9 +339,9 @@ internal sealed partial class SaveDial
         // Near the top of the screen there is no room over the finger.
         var y = at.Y < 40 ? at.Y + 44 : at.Y - 14;
         var way = at.X < (a.P.Left + a.P.Right) / 2 ? 1 : -1;
-        for (var j = Math.Min(s.Held.Count, 6) - 1; j > 0; j--) Mon(a.A, s.Held[j], at.X + way * (j * 23 + 6), y - j % 2 * 4 + 2, step, s.Bdsp);
-        Ringed(a.A, s.Held[0], at.X, y, step, s.Bdsp);
-        Mon(a.A, s.Held[0], at.X, y, step, s.Bdsp);
+        for (var j = Math.Min(s.Held.Count, 6) - 1; j > 0; j--) Mon(a.A, s.Held[j], at.X + way * (j * 23 + 6), y - j % 2 * 4 + 2, step, s.Bdsp, worn: s.OwnArt);
+        Ringed(a.A, s.Held[0], at.X, y, step, s.Bdsp, s.OwnArt);
+        Mon(a.A, s.Held[0], at.X, y, step, s.Bdsp, worn: s.OwnArt);
     });
 
     /// <summary>Where what is held stands while no finger holds it: over the slot or the place the cursor is on.</summary>

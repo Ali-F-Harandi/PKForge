@@ -41,7 +41,9 @@ internal sealed partial class SaveDial
 
     /// <summary>A Pokémon's large picture, whole pixels to its own, as large as a room takes it: its feet at a height.</summary>
     /// <returns>Where its middle is, where its feet are and how large it is, as <see cref="ChipArt.Picture"/> takes them; null while it loads.</returns>
-    internal (float X, float Foot, float Step)? Stand(TouchArt a, SpriteLook look, float cx, float foot, float wide, float tall, bool egg = false, bool draw = true, SKPaint? shade = null)
+    /// <param name="worn">The game whose art it wears, when each wears its own game's: its front stands
+    /// there as the game drew it. Null for the modern picture; a game that drew none falls back to it.</param>
+    internal (float X, float Foot, float Step)? Stand(TouchArt a, SpriteLook look, float cx, float foot, float wide, float tall, bool egg = false, bool draw = true, SKPaint? shade = null, VersionSprites.Game? worn = null)
     {
         if (egg)
         {
@@ -52,9 +54,19 @@ internal sealed partial class SaveDial
         (float, float, float)? stood = null;
         On(a, () =>
         {
-            if (!sprites.TryGetShowdownFront(look, Redraw, out var sprite)) { _lacks = true; return; }
-            sprite ??= sprites.GetSprite(look);
-            if (sprite is null) { _lacks = true; sprites.Warm(look, Redraw); return; }
+            SKBitmap? sprite;
+            if (worn is not null)
+            {
+                // False while it is on its way: the page is told, and asks again with it there.
+                if (!sprites.TryGetVersionSprite(worn, look, Redraw, out sprite)) { _lacks = true; return; }
+            }
+            else sprite = null;
+            if (sprite is null)
+            {
+                if (!sprites.TryGetShowdownFront(look, Redraw, out sprite)) { _lacks = true; return; }
+                sprite ??= sprites.GetSprite(look);
+                if (sprite is null) { _lacks = true; sprites.Warm(look, Redraw); return; }
+            }
             var from = ChipArt.Bounds(sprite);
             var u = a.P.Unit;
             // Whole screen pixels to one of its own, on any screen.
@@ -124,7 +136,7 @@ internal sealed partial class SaveDial
         var (wide, high) = (R(top - 20) - L(top - 20) - 16, top - 46);
         if (s.Preview is { } preview) On(a, () => Previews(d, preview, y => L(y, 10), y => R(y, 8), 44, top - 8));
         else if (s.Flavors is { } flavors) Tastes(d, middle, (52 + top) / 2 + 2, MathF.Min(56, (top - 90) / 2), flavors);
-        else if (someone) stood = Stand(a, s.Look ?? default, middle + (types.Count > 0 ? 18 : 0), tall == 0 ? MathF.Min(top - 3, p.Height * 0.78f) : top - 3, wide - (types.Count > 0 ? 40 : 0), high, s.IsEgg, draw: !bare);
+        else if (someone) stood = Stand(a, s.Look ?? default, middle + (types.Count > 0 ? 18 : 0), tall == 0 ? MathF.Min(top - 3, p.Height * 0.78f) : top - 3, wide - (types.Count > 0 ? 40 : 0), high, s.IsEgg, draw: !bare, worn: VersionArtSetting.Of(s.Game, s.Generation));
         else if (s.Item is { } item) Thing(a, item, middle, (44 + top) / 2, MathF.Min(84, high));
         else if (Drawn(s)) Icon(d, s.Emblem!, middle, (44 + top) / 2, s.EmblemInk!.Value, high > 90 ? 4 : 2.6667f);
         if (tall > 0) a.Panel(top, room.Wheel, room.Left);

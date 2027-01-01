@@ -198,7 +198,7 @@ internal sealed partial class SaveDial
         d.Canvas.Save();
         d.Canvas.Translate(roar.Shake * 1.3f, 0);
         if (roar.Near > 0) d.Canvas.Scale(near, near, cx, HeadFoot);
-        if (picture) Stand(a, mon.Look, cx, HeadFoot - 2, to - from + 8, 96, mon.IsEgg);
+        if (picture) Stand(a, mon.Look, cx, HeadFoot - 2, to - from + 8, 96, mon.IsEgg, worn: s.OwnArt);
         d.Canvas.Restore();
 
         if (s.HasCry && ChipArt.IconImage("cry") is { } cry)
@@ -769,7 +769,7 @@ internal sealed partial class SaveDial
     }
 
     /// <param name="title">While they are carried, what letting go does: nothing is to be touched here then.</param>
-    internal void TouchMarks(TouchArt a, CardMarks marks, bool bdsp, bool all, Action whole, Action none, string? title = null) => On(a, () =>
+    internal void TouchMarks(TouchArt a, CardMarks marks, bool bdsp, bool all, Action whole, Action none, string? title = null, VersionSprites.Game? worn = null) => On(a, () =>
     {
         var p = a.P;
         a.Panel(58);
@@ -782,7 +782,7 @@ internal sealed partial class SaveDial
             var y = 76 + (42 + i / 3 * 62) * many;
             var (left, right) = (p.Card + 16 + p.E(y), p.Before(y, 20));
             var x = left + (right - left) * (i % 3 + 0.5f) / 3;
-            Mon(a.A, marks.Who[i], x, y, Grain(p), bdsp);
+            Mon(a.A, marks.Who[i], x, y, Grain(p), bdsp, worn: worn);
             if (marks.Who[i].IsShiny) a.A.Glyph(DialArt.Star, x + 16, y - 20, Pksm.ShinyGold);
         }
         if (marks.Count > 0)
@@ -808,7 +808,7 @@ internal sealed partial class SaveDial
             var y = 86 + i * 44f;
             var trade = s.Trades[i];
             var x = p.Card + 14 + p.E(y);
-            Mon(a.A, trade.Who, x + 20, y, Grain(p), s.Bdsp);
+            Mon(a.A, trade.Who, x + 20, y, Grain(p), s.Bdsp, worn: s.OwnArt);
             a.A.Text(ChipArt.Fit(trade.Name, p.Before(y, 14) - x - 48), x + 48, y - 8, t.Rim);
             a.A.Text(ChipArt.Fit(trade.To, p.Before(y, 14) - x - 48), x + 48, y + 8, TouchArt.Soft);
         }

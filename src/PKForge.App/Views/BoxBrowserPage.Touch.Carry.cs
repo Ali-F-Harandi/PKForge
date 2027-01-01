@@ -218,7 +218,7 @@ public sealed partial class BoxBrowserPage
         {
             var aimed = _hand is null || _hand is { Looked: true, Over.Over: TouchOver.Slot };
             if (aimed && s.Trades.Count > 0) _dial.TouchTrades(a, s, title ?? "", _hand is null ? () => SetDownAsync().Observe("box", ReportScreenError) : null);
-            else _dial.TouchMarks(a, Marks(), s.Bdsp, false, static () => { }, static () => { }, title ?? "");
+            else _dial.TouchMarks(a, Marks(), s.Bdsp, false, static () => { }, static () => { }, title ?? "", s.OwnArt);
             return;
         }
         // Who stands under the finger, else the one in it.

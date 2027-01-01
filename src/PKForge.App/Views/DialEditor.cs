@@ -86,7 +86,7 @@ internal sealed partial class DialEditor : DialWindow
         return s with
         {
             Look = d.Look, IsEgg = egg, Name = egg ? "Egg" : NameOf(d), Types = d.Types ?? [],
-            Legal = _read?.Legal, Pending = _pending && Session.SupportsLegalityAnalysis, Game = _game, Power = _power,
+            Legal = _read?.Legal, Pending = _pending && Session.SupportsLegalityAnalysis, Game = _game, Generation = _viewModel.Save?.Generation ?? 0, Power = _power,
         };
     }
 

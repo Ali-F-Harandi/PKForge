@@ -36,7 +36,11 @@ public sealed partial class SpritePackScreen
         // The rail runs straight by the screen's edge: the sheet tells where it stands in touch
         // units, and the page's own End is told from its foot.
         var from = sheet.Lay(a, _packs.Count, s.V(ShelfTop), s.V(ShelfBottom), s.V(_packs.Count * pitch), _ => s.Width - 30, slim: false);
-        var first = ShelfTop + (s.V(ShelfTop) - from) / spread;
+        // The sheet's answer is where its first row begins, in touch units; the page model's own
+        // height is that, back through the spread. Scrolled down, the rows climb: told the other
+        // way round (ShelfTop and the offset added), the thumb dragged down and the whole shelf went
+        // down with it, off the page.
+        var first = from / spread;
         RowSheet.Within(a, s.V(ShelfTop), s.V(ShelfBottom), c =>
         {
             var lean = new LeanSheet(c);

@@ -190,7 +190,7 @@ public sealed partial class BoxBrowserPage
             var scene = Empty with
             {
                 Box = box, Boxes = boxes, Title = title, Slots = [.. all.Where(s => s.Box == box).OrderBy(s => s.Slot)], Team = TeamOf(session, all),
-                Game = plan.Target.ArtLabel, Cursor = landed[0].Slot, Bdsp = BdspIcons.AppliesTo(session.Snapshot.Format),
+                Game = plan.Target.ArtLabel, Generation = session.Snapshot.Generation, Cursor = landed[0].Slot, Bdsp = BdspIcons.AppliesTo(session.Snapshot.Format),
             };
             string[] walls = [WallpaperAsset(session, box), WallpaperAsset(session, (box + boxes - 1) % boxes), WallpaperAsset(session, (box + 1) % boxes)];
             return (scene, walls, plan.Members.Select((_, i) => (Slot: all.FirstOrDefault(s => s.Box == landed[i].Box && s.Slot == landed[i].Slot),

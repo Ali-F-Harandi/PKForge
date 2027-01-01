@@ -403,7 +403,7 @@ public sealed partial class BoxBrowserPage : IPadRightStickHandler
         {
             Box = _shownBox, Boxes = BoxTotal, Title = TitleOf(session, _shownBox), Slots = slots,
             Wall = WallOf(session, _shownBox), Before = before, After = after,
-            Team = Team(), Game = version, OnTeam = team, Cursor = cursor,
+            Team = Team(), Game = version, Generation = _viewModel.Save?.Generation ?? 0, OnTeam = team, Cursor = cursor,
             Marking = _viewModel.SelectMode && !_groupHeld, Selecting = _marking, Marked = boxMarks, TeamMarked = teamMarks,
             Held = held, Lifted = lifted, TeamLifted = teamLifted, Landing = landing, Trades = trades, Locked = _lockedSlots,
             Bdsp = BdspIcons.AppliesTo(_viewModel.Save?.Format),

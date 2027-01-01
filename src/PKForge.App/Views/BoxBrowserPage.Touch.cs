@@ -138,7 +138,7 @@ public sealed partial class BoxBrowserPage : ISystemBackHandler
         if (_map) { MapCard(a, s); return; }
         if (s.Menu is { } menu) { SaveDial.TouchMenu(a, menu, MenuTitle(menu), _padded, i => TakeTouched(i)); return; }
         if (s.Held.Count > 0) { HeldCard(a, s); return; }
-        if (s.Marking) { _dial.TouchMarks(a, Marks(), s.Bdsp, WholeMarked(), MarkWhole, () => _viewModel.ClearMarks()); return; }
+        if (s.Marking) { _dial.TouchMarks(a, Marks(), s.Bdsp, WholeMarked(), MarkWhole, () => _viewModel.ClearMarks(), worn: s.OwnArt); return; }
         if ((s.OnTeam ? s.Team[Math.Clamp(s.Cursor, 0, 5)] is null : s.Cursor >= s.Slots.Count || s.Slots[s.Cursor].Species is null) || s.Slots.Count == 0)
         {
             var fills = s.CanEdit && Guard.Allows(SaveAction.CreateMon);

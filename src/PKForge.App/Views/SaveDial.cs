@@ -25,6 +25,11 @@ internal sealed record SaveScene
     public required IReadOnlyList<DialMember?> Team { get; init; }
     /// <summary>The game whose picture is worked into the disc.</summary>
     public string? Game { get; init; }
+    /// <summary>The save's generation, so a ROM hack named after an older game is dressed as its own.</summary>
+    public int Generation { get; init; }
+    /// <summary>The game whose art this save's Pokémon wear when each wears its own game's; null for
+    /// the modern art. A game's art comes from its pack, when that is on the device.</summary>
+    public VersionSprites.Game? OwnArt => VersionArtSetting.Of(Game, Generation);
 
     /// <summary>The cursor stands on the disc instead of in the box.</summary>
     public bool OnTeam { get; init; }
@@ -582,7 +587,7 @@ internal sealed partial class SaveDial(ISpriteService sprites, Action redraw)
         }
         var at = Dial.At(262 + up, degrees);
         using var ghost = s.TeamLifted.Contains(i) ? new SKPaint { Color = SKColors.White.WithAlpha(70) } : null;
-        Mon(a, member.Slot, at.X, at.Y, Step, s.Bdsp, ghost);
+        Mon(a, member.Slot, at.X, at.Y, Step, s.Bdsp, ghost, s.OwnArt);
         if (member.Slot.IsShiny) a.Glyph(DialArt.Star, at.X + 14, at.Y - 18, Pksm.ShinyGold);
     }
 
@@ -593,7 +598,9 @@ internal sealed partial class SaveDial(ISpriteService sprites, Action redraw)
         Mon(a, new SlotSummary(0, 0, look.Species, null, look.Shiny, true, look.Form, Traits: look.Traits), x, y, 3, false, shade);
 
     /// <summary>A Pokémon's box icon with its visible middle on a point; returns how tall it stands.</summary>
-    private float Mon(ChipArt a, SlotSummary slot, float x, float y, float step, bool bdsp, SKPaint? shade = null)
+    /// <param name="worn">The game whose art it wears, when each wears its own game's: its front stands in the
+    /// tile as the game's own boxes drew their Pokémon. Null for the usual box icon.</param>
+    private float Mon(ChipArt a, SlotSummary slot, float x, float y, float step, bool bdsp, SKPaint? shade = null, VersionSprites.Game? worn = null)
     {
         var look = slot.Look;
         var k = step / 3f;
@@ -607,6 +614,21 @@ internal sealed partial class SaveDial(ISpriteService sprites, Action redraw)
                 var fit = 30 * k / Math.Max(icon.Width, icon.Height);
                 a.Canvas.DrawImage(SpriteImages.Of(icon), SKRect.Create(x - icon.Width * fit / 2, y - icon.Height * fit / 2, icon.Width * fit, icon.Height * fit), ChipArt.Soft, shade);
                 return icon.Height * fit;
+            }
+        }
+        // Each game's own art, when the player chose that and the game's pack is on the device.
+        if (worn is not null && !slot.IsEgg)
+        {
+            // False while it is on its way: the page is told, and asks again with it there.
+            if (!sprites.TryGetVersionSprite(worn, look, Redraw, out var front)) { _lacks = true; return 24f * k; }
+            if (front is not null)
+            {
+                var from = ChipArt.Bounds(front);
+                var fit = MathF.Min(28 * k / from.Width, 28 * k / from.Height);
+                var (w, h) = (from.Width * fit, from.Height * fit);
+                a.Canvas.DrawImage(SpriteImages.Of(front), SKRect.Create(from.Left, from.Top, from.Width, from.Height),
+                    SKRect.Create(x - w / 2, y + 14 * k - h, w, h), ChipArt.Nearest, shade);
+                return h;
             }
         }
         var (tall, dx, foot) = (24f * k, 0f, y + 14 * k);
@@ -739,8 +761,8 @@ internal sealed partial class SaveDial(ISpriteService sprites, Action redraw)
         var lift = !s.OnTeam && i == s.Cursor && s.Held.Count == 0 ? hop : 0;
         // Marked: a white edge as wide as one of its own pixels, whatever the mode.
         if (ghost is null && s.Marked.Contains(i))
-            foreach (var (dx, dy) in Around) Mon(a, slot, p.X + dx * Step / 3, p.Y - lift + dy * Step / 3, Step, s.Bdsp, MarkEdge);
-        var tall = Mon(a, slot, p.X, p.Y - lift, Step, s.Bdsp, ghost);
+            foreach (var (dx, dy) in Around) Mon(a, slot, p.X + dx * Step / 3, p.Y - lift + dy * Step / 3, Step, s.Bdsp, MarkEdge, s.OwnArt);
+        var tall = Mon(a, slot, p.X, p.Y - lift, Step, s.Bdsp, ghost, s.OwnArt);
         if (ghost is not null) return;
         if (slot.IsShiny) a.Glyph(DialArt.Star, p.X + 14, p.Y - lift - MathF.Min(24, tall / 2 + 4), Pksm.ShinyGold);
         var tile = SKRect.Create(p.X - 22, p.Y - 22 - lift, 44, 44);
@@ -772,13 +794,13 @@ internal sealed partial class SaveDial(ISpriteService sprites, Action redraw)
             using var faint = new SKPaint { Color = SKColors.White.WithAlpha(150) };
             // Whoever makes room, where the hand left a place for it.
             foreach (var trade in s.Trades)
-                if (trade.Slot >= 0 && at.Slot(trade.Slot, s.Slots.Count) is var place) Mon(a, trade.Who, place.X, place.Y, Step, s.Bdsp, faint);
+                if (trade.Slot >= 0 && at.Slot(trade.Slot, s.Slots.Count) is var place) Mon(a, trade.Who, place.X, place.Y, Step, s.Bdsp, faint, s.OwnArt);
             for (var j = 0; j < Math.Min(s.Landing.Count, s.Held.Count); j++)
             {
                 if (s.Landing[j] == s.Cursor) continue;
                 var p = at.Slot(s.Landing[j], s.Slots.Count);
                 // Over someone, it hangs above them: both are seen.
-                Mon(a, s.Held[j], p.X, p.Y - (s.Slots[s.Landing[j]].Species is null || s.Lifted.Contains(s.Landing[j]) ? 0 : 16), Step, s.Bdsp, faint);
+                Mon(a, s.Held[j], p.X, p.Y - (s.Slots[s.Landing[j]].Species is null || s.Lifted.Contains(s.Landing[j]) ? 0 : 16), Step, s.Bdsp, faint, s.OwnArt);
             }
         }
     }
@@ -841,7 +863,7 @@ internal sealed partial class SaveDial(ISpriteService sprites, Action redraw)
             var tall = 0f;
             for (var j = Math.Min(s.Held.Count, 6) - 1; j >= 0; j--)
             {
-                var h = Mon(a, s.Held[j], here.X + way * (j * 23 + (j > 0 ? 6 : 0)) * spread, y - j % 2 * 4 + (j > 0 ? 2 : 0), Step, s.Bdsp);
+                var h = Mon(a, s.Held[j], here.X + way * (j * 23 + (j > 0 ? 6 : 0)) * spread, y - j % 2 * 4 + (j > 0 ? 2 : 0), Step, s.Bdsp, worn: s.OwnArt);
                 if (j == 0) tall = h;
             }
             top = y - tall / 2;
@@ -894,7 +916,8 @@ internal sealed partial class SaveDial(ISpriteService sprites, Action redraw)
         var types = mon.IsEgg ? NoTypes : [.. mon.Types.Where(TypeFacts.IsValid).Select(x => InfoKit.TypeColor(x).ToSKColor())];
         a.HeadBeamsOf(y => X(y), at.Top - 14, 112, types, MathF.Max(DialArt.AtRest, roar.Volume));
 
-        var edge = picture ? Front(a, at, mon, roar) : at.Width - 90;
+        // Each game's own art, when the player chose that and the game's pack is on the device.
+        var edge = picture ? Front(a, at, mon, roar, s.OwnArt) : at.Width - 90;
         var end = NamePlate(a, at, mon.IsEgg ? "Egg" : mon.DisplayName, edge);
         if (s.CanEdit && !mon.IsEgg) _headHits.Add((new(X(22, 0), 4, end + 6, 37), new("name", 0)));
 
@@ -949,13 +972,27 @@ internal sealed partial class SaveDial(ISpriteService sprites, Action redraw)
     }
 
     /// <summary>The Pokémon itself, its feet behind the panel; returns where the name must stop.</summary>
-    private float Front(ChipArt a, Dial at, MonSummary mon, Roar roar) => Front(a, at, mon.Look, mon.IsEgg, roar);
+    private float Front(ChipArt a, Dial at, MonSummary mon, Roar roar) => Front(a, at, mon, roar, null);
+
+    /// <summary>The Pokémon as <paramref name="worn"/>'s game drew it, when each wears its own game's art and
+    /// that game's pack is on the device; else the modern picture. Returns where the name must stop.</summary>
+    private float Front(ChipArt a, Dial at, MonSummary mon, Roar roar, VersionSprites.Game? worn)
+    {
+        if (worn is not null && !mon.IsEgg)
+        {
+            // False while it is on its way: the page is told, and asks again with it there.
+            if (!sprites.TryGetVersionSprite(worn, mon.Look, Redraw, out var own)) { _lacks = true; return at.Width - 90; }
+            if (own is not null) return Front(a, at, mon.Look, false, roar, worn: own);
+        }
+        return Front(a, at, mon.Look, mon.IsEgg, roar);
+    }
 
     /// <param name="name">Where the name stands beside the picture (its top and foot), and how far right it reaches:
     /// a picture too wide for it is drawn a size smaller.</param>
     /// <returns>Where the picture starts, beside the name.</returns>
     /// <param name="draw">False only measures it.</param>
-    private float Front(ChipArt a, Dial at, SpriteLook look, bool egg, Roar roar, float feet = 94.7f, (float Top, float Foot, float Right)? name = null, bool draw = true)
+    /// <param name="worn">A game's own art for it, already at hand; the modern picture is not asked for then.</param>
+    private float Front(ChipArt a, Dial at, SpriteLook look, bool egg, Roar roar, float feet = 94.7f, (float Top, float Foot, float Right)? name = null, bool draw = true, SKBitmap? worn = null)
     {
         _frontAt = null;
         var right = at.Width - 5;
@@ -964,9 +1001,13 @@ internal sealed partial class SaveDial(ISpriteService sprites, Action redraw)
             EggSprite.Draw(a.Canvas, SKRect.Create(right - 74, 14, 66, 77));
             return right - 74;
         }
-        if (!sprites.TryGetShowdownFront(look, Redraw, out var sprite)) { _lacks = true; return right - 90; }
-        sprite ??= sprites.GetSprite(look);
-        if (sprite is null) { _lacks = true; sprites.Warm(look, Redraw); return right - 90; }
+        var sprite = worn;
+        if (sprite is null)
+        {
+            if (!sprites.TryGetShowdownFront(look, Redraw, out sprite)) { _lacks = true; return right - 90; }
+            sprite ??= sprites.GetSprite(look);
+            if (sprite is null) { _lacks = true; sprites.Warm(look, Redraw); return right - 90; }
+        }
         var from = ChipArt.Bounds(sprite);
         float step = 5;
         if (from.Width > 160 || from.Height > 160) step = MathF.Min(330f / from.Width, 280f / from.Height);
@@ -1058,7 +1099,7 @@ internal sealed partial class SaveDial(ISpriteService sprites, Action redraw)
             var y = 172 + i * 44f;
             var trade = s.Trades[i];
             var x = at.X(y, 14);
-            Mon(a, trade.Who, x + 22, y, Step, s.Bdsp);
+            Mon(a, trade.Who, x + 22, y, Step, s.Bdsp, worn: s.OwnArt);
             a.Say(ChipArt.Fit(trade.Name, at.Width - x - 60), x + 52, y - 8, t.Ink);
             a.Say(ChipArt.Fit(trade.To, at.Width - x - 60), x + 52, y + 8, t.Faint);
         }
