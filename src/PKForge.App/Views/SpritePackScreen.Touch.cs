@@ -1,3 +1,4 @@
+using PKForge.App.Services;
 using SkiaSharp;
 
 namespace PKForge.App.Views;
@@ -105,8 +106,19 @@ public sealed partial class SpritePackScreen
         // While the shelves scroll, the thumb owns the screen's edge: the way-on ends short of
         // its ground, so a touch on it is read as its own and never as the way-on's.
         var edge = _sheet is { Moves: true } ? s.End(m) - 40 : s.Out;
+        var game = SpritePackDownloader.GamePack(pack.Name);
+        var excluded = game is not null && VersionArtSetting.IsExcluded(game);
         if (!pack.Installed || running)
-            s.Act(last, edge, top, foot, running ? null : "px_update", running ? "Stop" : "Download",
-                busy && !running ? null : () => { _cursor = index; Primary(); }, look: running ? TouchLook.Cold : TouchLook.Lit, large: true);
+            s.Act(last, edge, top, foot, running ? null : "px_update", running ? "Stop" : excluded ? "Excluded" : "Download",
+                busy && !running || excluded ? null : () => { _cursor = index; Primary(); },
+                look: running ? TouchLook.Cold : excluded ? TouchLook.Off : TouchLook.Lit, large: true);
+        // A game's shelf holds the switch for its art: lit, its Pokémon wear its own drawings;
+        // off (excluded), they keep the modern art and nothing of the game is fetched. It stands
+        // in whichever of the shelf's two slots its other action leaves free.
+        if (game is not null)
+        {
+            var (x0, x1) = pack.Installed && !running ? (last, edge) : (cut, cut + 116);
+            s.Act(x0, x1, top, foot, null, "Own art", () => ToggleExclude(index), look: excluded ? TouchLook.Off : TouchLook.Cold, on: !excluded);
+        }
     }
 }

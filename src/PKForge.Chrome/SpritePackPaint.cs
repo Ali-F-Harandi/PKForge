@@ -15,13 +15,15 @@ public sealed record SpritePackCard(
     string StateText,
     IReadOnlyList<SKImage?> Samples,
     double? Progress = null,
-    string? ProgressText = null);
+    string? ProgressText = null,
+    bool Excluded = false,
+    bool CanExclude = false);
 
 /// <summary>The sprite pack screen at one moment.</summary>
 public sealed record SpritePackScene(IReadOnlyList<SpritePackCard> Packs, int Cursor, string? Status = null);
 
 /// <summary>Where the cards and the foot keys landed, in canvas pixels.</summary>
-public sealed record SpritePackHits(IReadOnlyList<SKRect> Cards, SKRect Primary, SKRect Delete, SKRect Leave, int VisibleCards, int First);
+public sealed record SpritePackHits(IReadOnlyList<SKRect> Cards, SKRect Primary, SKRect Delete, SKRect Exclude, SKRect Leave, int VisibleCards, int First);
 
 /// <summary>
 /// The sprite packs as one painted screen: the title on the banner tab, one rimmed striped
@@ -89,6 +91,7 @@ public static class SpritePackPaint
         var x = 40f;
         var primary = SKRect.Empty;
         var delete = SKRect.Empty;
+        var exclude = SKRect.Empty;
         var current = scene.Cursor >= 0 && scene.Cursor < scene.Packs.Count ? scene.Packs[scene.Cursor] : null;
         if (current is not null && PrimaryLabel(current) is { } act)
         {
@@ -100,11 +103,17 @@ public static class SpritePackPaint
             delete = PadMenuPaint.Key(c, "X", "Delete", x, footMid, body);
             x = delete.Right + 40f;
         }
+        // A game's pack can be set to the modern art: Y turns that, and says what it turns to.
+        if (current is { CanExclude: true })
+        {
+            exclude = PadMenuPaint.Key(c, "Y", current.Excluded ? "Own art" : "Modern art", x, footMid, body);
+            x = exclude.Right + 40f;
+        }
         var leave = PadMenuPaint.Key(c, "B", "Back", x, footMid, body);
 
         c.Restore();
         SKRect Px(SKRect r) => r.IsEmpty ? r : new(r.Left * unit, r.Top * unit, r.Right * unit, r.Bottom * unit);
-        return new SpritePackHits([.. hits.Select(Px)], Px(primary), Px(delete), Px(leave), visible, first);
+        return new SpritePackHits([.. hits.Select(Px)], Px(primary), Px(delete), Px(exclude), Px(leave), visible, first);
     }
 
     private static void PaintCard(SKCanvas c, SKRect r, SpritePackCard card, bool focused, SKFont name, SKFont body, SKFont small)
@@ -139,7 +148,9 @@ public static class SpritePackPaint
         // While it downloads, the state tag says how far along it is.
         tx = Tag(c, card.Progress is not null && card.ProgressText is { Length: > 0 } now ? Fitted(now, small, textWidth - (tx - r.Left) - 60f) : card.StateText,
             tx + 14f, tagY, small, card.Installed ? T.RimFill : T.Band, T.Value);
-        if (card.Installed && card.Progress is null)
+        if (card.Excluded)
+            Tag(c, "EXCLUDED", tx + 14f, tagY, small, T.Band, T.Value);
+        else if (card.Installed && card.Progress is null)
             Tag(c, "ACTIVE", tx + 14f, tagY, small, T.Rim, Pksm.Ink);
 
         // Right: the pack's own sprites, large, whole steps, nothing under or around them.

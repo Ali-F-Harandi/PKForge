@@ -10,9 +10,11 @@ namespace PKForge.App.Views;
 /// <summary>
 /// The sprite packs, painted by <see cref="SpritePackPaint"/>: each pack with a few of its own
 /// pictures shown large, its size, what is on this device and an ACTIVE mark, and the download
-/// drawn on its card. Up/Down choose a pack, A downloads or stops it, Y deletes it,
-/// B leaves (pausing a download, which resumes where it left off).
-/// Touch: a tap selects a pack, a second tap on it does what A does.
+/// drawn on its card. Up/Down choose a pack, A downloads or stops it, X deletes it, Y sets a
+/// game's art aside (its Pokémon keep the modern art and nothing of it is fetched) or takes that
+/// back, B leaves (pausing a download, which resumes where it left off).
+/// Touch: a tap selects a pack, a second tap on it does what A does; each game's shelf holds the
+/// same switch for its art.
 /// </summary>
 public sealed partial class SpritePackScreen : IPadHandler
 {
@@ -157,8 +159,10 @@ public sealed partial class SpritePackScreen : IPadHandler
             _ => [.. IconSamples.Select(s => Icon(s, pack.Installed))],
         };
         var running = _running == pack.Name;
+        var packGame = SpritePackDownloader.GamePack(pack.Name);
         return new SpritePackCard(pack.Name, pack.About, SizeOf(pack.Bytes), pack.Installed, stateText, samples,
-            running ? _progress : null, running ? _progressText ?? "Starting…" : null);
+            running ? _progress : null, running ? _progressText ?? "Starting…" : null,
+            packGame is not null && VersionArtSetting.IsExcluded(packGame), packGame is not null);
     }
 
     private void OnPaint(object? sender, SKPaintSurfaceEventArgs args)
@@ -178,6 +182,7 @@ public sealed partial class SpritePackScreen : IPadHandler
         if (hits.Leave.Contains(at)) { Close(); return; }
         if (hits.Primary.Contains(at)) { Primary(); return; }
         if (hits.Delete.Contains(at)) { _ = DeleteAsync(); return; }
+        if (hits.Exclude.Contains(at)) { ToggleExclude(_cursor); return; }
         for (var i = 0; i < hits.Cards.Count; i++)
         {
             if (!hits.Cards[i].Contains(at)) continue;
@@ -214,6 +219,7 @@ public sealed partial class SpritePackScreen : IPadHandler
             case PadButton.Down: Move(1); return true;
             case PadButton.A: Primary(); return true;
             case PadButton.X: _ = DeleteAsync(); return true;
+            case PadButton.Y: ToggleExclude(_cursor); return true;
             case PadButton.B: Close(); return true;
             default: return true; // the screen owns the pad while open
         }
@@ -237,7 +243,35 @@ public sealed partial class SpritePackScreen : IPadHandler
             _canvas.InvalidateSurface();
             return;
         }
-        if (!pack.Installed) Start(pack.Name);
+        if (!pack.Installed)
+        {
+            // Its art was set aside: nothing of it is fetched until the player takes that back.
+            if (SpritePackDownloader.GamePack(pack.Name) is { } aside && VersionArtSetting.IsExcluded(aside))
+            {
+                _note = $"{aside.Name} is excluded — its Pokémon keep the modern art. Turn its switch back to own art to download it.";
+                _canvas.InvalidateSurface();
+                return;
+            }
+            Start(pack.Name);
+        }
+    }
+
+    /// <summary>
+    /// Sets the pack's game aside or takes that back: aside, its Pokémon wear the modern art and
+    /// none of its pictures is fetched, whatever the Game sprites setting says. The switch stands
+    /// on the pack's shelf (touch) and on Y (pad); what is on the device stays, only worn again.
+    /// </summary>
+    private void ToggleExclude(int index)
+    {
+        if ((uint)index >= (uint)_packs.Count) return;
+        if (SpritePackDownloader.GamePack(_packs[index].Name) is not { } game) return;
+        var excluded = !VersionArtSetting.IsExcluded(game);
+        VersionArtSetting.SetExcluded(game, excluded);
+        _note = excluded
+            ? $"{game.Name} excluded — its Pokémon keep the modern art, and nothing of it is fetched."
+            : $"{game.Name} wears its own art again.";
+        AppLog.Info("sprites", $"Player {(excluded ? "excluded" : "wore again")} the art of {game.Name}");
+        _canvas.InvalidateSurface();
     }
 
     private void Start(string name) => _ = RunAsync(name);

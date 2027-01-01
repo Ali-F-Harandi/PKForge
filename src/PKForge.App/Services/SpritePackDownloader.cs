@@ -130,9 +130,11 @@ public sealed class SpritePackDownloader(ISpriteService sprites, IGameDataServic
 
     /// <summary>
     /// Fetches every file a game's pack holds into the cache the Bank's tiles read, one file at a
-    /// time and resumable: whatever arrived stays, a stopped run skips it next time. A file the
-    /// repository does not hold is marked on the device, as a viewed tile would; the rest of the
-    /// pack keeps coming.
+    /// time and resumable: whatever arrived stays, a stopped run skips it next time, and half a
+    /// file is asked on from where it broke (a Range), never twice. A picture the connection keeps
+    /// dropping is tried again on its own, and one that still doesn't come is left for the next
+    /// run while the rest of the pack keeps coming. A file the repository does not hold is marked
+    /// on the device, as a viewed tile would.
     /// </summary>
     private async Task FetchGamePackAsync(VersionSprites.Game game, Action<string, double> onProgress, CancellationToken cancellationToken)
     {
@@ -142,21 +144,33 @@ public sealed class SpritePackDownloader(ISpriteService sprites, IGameDataServic
         if (File.Exists(marker)) return;
 
         var files = VersionSprites.Files(game).ToList();
-        var needed = GamePackSizes.GetValueOrDefault(game.Key, files.Count * 2048L) + (64L << 20);
+        // What an interrupted run already brought counts toward the room: going on needs the rest,
+        // not the whole pack again.
+        long kept = 0;
+        foreach (var file in files)
+            if (File.Exists(Path.Combine(folder, file.CacheName)))
+                kept += new FileInfo(Path.Combine(folder, file.CacheName)).Length;
+        var wanted = GamePackSizes.GetValueOrDefault(game.Key, files.Count * 2048L);
+        var needed = Math.Max(0, wanted - kept) + (64L << 20);
         if (new DriveInfo(root).AvailableFreeSpace < needed)
-            throw new InvalidOperationException($"Not enough free space: about {needed >> 20} MB is wanted.");
+            throw new InvalidOperationException($"Not enough free space: about {needed >> 20} MB is wanted for the rest.");
         Directory.CreateDirectory(folder);
 
         var done = 0;
         var fetched = 0;
-        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        var failed = 0;
+        // Each picture may be a big one on a slow line: no single wait ends it, a drop only breaks
+        // it, and the next try takes it on from there.
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(120) };
         await Parallel.ForEachAsync(files, new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = cancellationToken }, async (file, cancel) =>
         {
             var diskPath = Path.Combine(folder, file.CacheName);
             if (!File.Exists(diskPath))
             {
-                await DownloadOneAsync(http, VersionSprites.Base + file.Path, diskPath, cancel).ConfigureAwait(false);
-                Interlocked.Increment(ref fetched);
+                if (await FetchAsync(http, VersionSprites.Base + file.Path, diskPath, cancel).ConfigureAwait(false))
+                    Interlocked.Increment(ref fetched);
+                else
+                    Interlocked.Increment(ref failed);
             }
             // A picture that just arrived beats a "none" an older viewing left behind.
             TryDelete(diskPath + ".none");
@@ -165,34 +179,59 @@ public sealed class SpritePackDownloader(ISpriteService sprites, IGameDataServic
                 onProgress($"{game.Name} · {current} / {files.Count}", (double)current / files.Count);
         }).ConfigureAwait(false);
 
+        // What didn't come doesn't undo what did: the pack stays open, and running it again goes on.
+        if (failed > 0)
+            throw new InvalidOperationException($"{failed} of {files.Count} pictures didn't arrive. What came is kept \u2014 run it again to go on from here.");
         await File.WriteAllTextAsync(marker, "", cancellationToken).ConfigureAwait(false);
         sprites.ForgetVersionLookups();
         AppLog.Info("sprites", $"Game pack {game.Key}: {fetched} fetched, {done - fetched} already on the device");
     }
 
-    /// <summary>Streams one sprite to a temporary file and renames it into place; a 404 leaves the marker a viewed tile would write.</summary>
+    /// <summary>One picture, tried again a few times when the connection drops it; false when it never came.</summary>
+    private static async Task<bool> FetchAsync(HttpClient http, string url, string diskPath, CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await DownloadOneAsync(http, url, diskPath, cancellationToken).ConfigureAwait(false);
+                return true;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+            catch (Exception error) when (error is HttpRequestException or IOException or TaskCanceledException)
+            {
+                if (attempt >= 3) return false;
+                try { await Task.Delay(TimeSpan.FromSeconds(2 * attempt), cancellationToken).ConfigureAwait(false); }
+                catch (OperationCanceledException) { throw; }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Streams one sprite to a temporary file and renames it into place. What an interrupted run
+    /// left of it is held and asked on from (a Range), so nothing comes twice; a server that
+    /// answers the whole file anyway starts it over. A 404 leaves the marker a viewed tile would write.
+    /// </summary>
     private static async Task DownloadOneAsync(HttpClient http, string url, string diskPath, CancellationToken cancellationToken)
     {
         var temporary = diskPath + ".part";
-        try
+        var held = File.Exists(temporary) ? new FileInfo(temporary).Length : 0;
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        if (held > 0) request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(held, null);
+        using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
         {
-            using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
-            {
-                try { Directory.CreateDirectory(Path.GetDirectoryName(diskPath)!); File.WriteAllBytes(diskPath + ".none", []); } catch (IOException) { }
-                return;
-            }
-            response.EnsureSuccessStatusCode();
-            await using var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-            await using var target = File.Create(temporary);
-            await source.CopyToAsync(target, cancellationToken).ConfigureAwait(false);
-            File.Move(temporary, diskPath, overwrite: true);
+            // Nothing upstream by that name: what was held of it is dropped, and the tile is told once.
+            TryDelete(temporary);
+            try { Directory.CreateDirectory(Path.GetDirectoryName(diskPath)!); File.WriteAllBytes(diskPath + ".none", []); } catch (IOException) { }
+            return;
         }
-        catch
-        {
-            try { File.Delete(temporary); } catch (IOException) { }
-            throw;
-        }
+        if (held > 0 && response.StatusCode == System.Net.HttpStatusCode.OK) held = 0;
+        response.EnsureSuccessStatusCode();
+        await using var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        await using var target = new FileStream(temporary, held > 0 ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, useAsync: true);
+        await source.CopyToAsync(target, cancellationToken).ConfigureAwait(false);
+        File.Move(temporary, diskPath, overwrite: true);
     }
 
     /// <summary>

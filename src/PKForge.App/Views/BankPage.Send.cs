@@ -50,7 +50,7 @@ public sealed partial class BankPage
         var boxes = entries.Select(entry => entry.Box).Distinct().ToList();
         var drawn = entries.Select((entry, i) => group[i].Before?.Look.Traits.Own is not null ? null
             : BankSpriteChoices.Applied(entry.Id, default)?.Game
-            ?? (VersionArtSetting.OwnGame ? VersionSprites.Own(entry.Info.SourceName, entry.Info.Generation) : null)).ToArray();
+            ?? VersionArtSetting.Of(entry.Info.SourceName, entry.Info.Generation)).ToArray();
         var answer = await SendFlow.AskAsync(_hostGrid, _sprites, new SendRequest(group, places, SendFlow.First(places, null, bank: true))
         {
             From = "the Bank", Where = boxes.Count > 1 ? $"Bank, {boxes.Count} boxes" : $"Bank, Box {boxes[0] + 1}",

@@ -2207,7 +2207,7 @@ public sealed partial class BankPage : ContentPage, IPadPagingHandler, IPadRight
         _pickShiny = choice?.Shiny ?? look.Shiny;
         _pickFemale = VersionSprites.HasFemaleArt(look) && (choice?.Female ?? look.Traits.Female);
         var games = VersionSprites.For(look with { Shiny = _pickShiny });
-        var wears = VersionSprites.ByKey(choice?.Game) ?? (VersionArtSetting.OwnGame ? VersionSprites.Own(entry.Info.SourceName, entry.Info.Generation) : null);
+        var wears = VersionSprites.ByKey(choice?.Game) ?? VersionArtSetting.Of(entry.Info.SourceName, entry.Info.Generation);
         _pickCursor = Math.Max(0, games.ToList().FindIndex(g => g.Key == wears?.Key));
         _picking = true;
         _cardTab = BankMonCard.SpritesTab;
@@ -2231,7 +2231,7 @@ public sealed partial class BankPage : ContentPage, IPadPagingHandler, IPadRight
         var choice = BankSpriteChoices.Of(entry.Id);
         // Without a pick, the in-use tile is the base one: its own game's art when the player
         // chose that, none when the modern art is the base (no tile stands for "modern").
-        var inUse = VersionSprites.ByKey(choice?.Game) ?? (VersionArtSetting.OwnGame ? VersionSprites.Own(entry.Info.SourceName, entry.Info.Generation) : null);
+        var inUse = VersionSprites.ByKey(choice?.Game) ?? VersionArtSetting.Of(entry.Info.SourceName, entry.Info.Generation);
         var hasFemale = VersionSprites.HasFemaleArt(look);
         return new BankMonCard.Picker(games, Math.Clamp(_pickCursor, 0, Math.Max(0, games.Count - 1)), _pickShiny, _pickFemale, hasFemale,
             _picking, inUse, choice?.Shiny ?? look.Shiny, hasFemale && (choice?.Female ?? look.Traits.Female), choice is null);
@@ -2284,7 +2284,7 @@ public sealed partial class BankPage : ContentPage, IPadPagingHandler, IPadRight
         _pickFemale = VersionSprites.HasFemaleArt(look) && look.Traits.Female;
         // The cursor back on its own game, the one the default wears when the base is that.
         var games = VersionSprites.For(look with { Shiny = _pickShiny });
-        var wears = VersionArtSetting.OwnGame ? VersionSprites.Own(entry.Info.SourceName, entry.Info.Generation) : null;
+        var wears = VersionArtSetting.Of(entry.Info.SourceName, entry.Info.Generation);
         _pickCursor = Math.Max(0, games.ToList().FindIndex(g => g.Key == wears?.Key));
         RepaintGrid();
     }
@@ -2295,9 +2295,10 @@ public sealed partial class BankPage : ContentPage, IPadPagingHandler, IPadRight
         if (EntryAt(_selectedSlot) is not { } entry || CurrentPicker() is not { Games.Count: > 0 } p || _panelSummary is not { } summary) return;
         var game = p.Games[p.Cursor];
         var look = summary.Look;
-        var own = VersionSprites.Own(entry.Info.SourceName, entry.Info.Generation);
         // Its own game's art as it is needs no pick when that is the base: it is what it wears without one.
-        var plain = VersionArtSetting.OwnGame && game.Key == own?.Key && _pickShiny == look.Shiny && _pickFemale == (VersionSprites.HasFemaleArt(look) && look.Traits.Female);
+        // A game excluded on the packs screen is worn by no one by default, so its art is kept as a pick.
+        var plain = VersionArtSetting.Of(entry.Info.SourceName, entry.Info.Generation)?.Key == game.Key
+            && _pickShiny == look.Shiny && _pickFemale == (VersionSprites.HasFemaleArt(look) && look.Traits.Female);
         BankSpriteChoices.Set(entry.Id, plain ? null : new BankSpriteChoices.Choice(game.Key, _pickShiny, _pickFemale));
         RepaintGrid();
     }

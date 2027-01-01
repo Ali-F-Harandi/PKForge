@@ -35,8 +35,8 @@ internal static class BankMonCard
         if (picking is { Focused: true } p && p.Cursor >= 0 && p.Cursor < p.Games.Count)
             return (p.Games[p.Cursor], look with { Shiny = p.Shiny, Traits = look.Traits with { Female = p.Female } });
         if (BankSpriteChoices.Applied(shown.Entry.Id, look) is { } chosen) return chosen;
-        // The player's own base: each game's own art, or the modern art everywhere.
-        if (!VersionArtSetting.OwnGame) return (null, look);
-        return (VersionSprites.Own(shown.Entry.Info.SourceName, shown.Entry.Info.Generation), look);
+        // The player's own base: each game's own art (the modern art where that game's was excluded
+        // on the packs screen), or the modern art everywhere.
+        return (VersionArtSetting.Of(shown.Entry.Info.SourceName, shown.Entry.Info.Generation), look);
     }
 }

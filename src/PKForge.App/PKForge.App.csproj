@@ -12,8 +12,8 @@
          identity, signed with the fork's own key, so the two never meet on one device. -->
     <ApplicationId>app.alifharandi.pkforge</ApplicationId>
     <ApplicationTitle>PKForge Ali</ApplicationTitle>
-    <ApplicationVersion>3324</ApplicationVersion>
-    <ApplicationDisplayVersion>3.3.2.4</ApplicationDisplayVersion>
+    <ApplicationVersion>3325</ApplicationVersion>
+    <ApplicationDisplayVersion>3.3.2.5</ApplicationDisplayVersion>
     <RuntimeIdentifiers>android-arm64</RuntimeIdentifiers>
     <!-- The music is read straight from the APK, which needs it stored, not compressed. -->
     <AndroidStoreUncompressedFileExtensions>.ogg;$(AndroidStoreUncompressedFileExtensions)</AndroidStoreUncompressedFileExtensions>
