@@ -79,7 +79,7 @@ internal sealed partial class SaveDial
     }
 
     /// <summary>A Pokémon as the boxes show it, its middle on a point.</summary>
-    internal void Small(TouchArt a, SpriteLook look, float x, float y, SKPaint? shade = null) => On(a, () => TileMon(a.A, look, x, y, shade));
+    internal void Small(TouchArt a, SpriteLook look, float x, float y, SKPaint? shade = null, VersionSprites.Game? worn = null) => On(a, () => TileMon(a.A, look, x, y, shade, worn));
 
     /// <summary>An item's picture, <paramref name="most"/> units wide at most.</summary>
     internal void Thing(TouchArt a, string item, float x, float y, float most) => On(a, () =>

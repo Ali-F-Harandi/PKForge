@@ -1,3 +1,4 @@
+using PKForge.App.Services;
 using PKForge.Chrome;
 using PKForge.Domain;
 using SkiaSharp;
@@ -74,7 +75,9 @@ internal sealed partial class DexWindow
         // Never seen, only its outline; seen, it is still pale.
         using var night = seen || on && caught ? null : new SKPaint { ColorFilter = SKColorFilter.CreateBlendMode(PksmPaint.Mix(t.Dark, on ? t.Rim : t.Line, 0.35f), SKBlendMode.SrcIn) };
         using var pale = seen && !caught ? new SKPaint { Color = SKColors.White.WithAlpha(0x8c) } : null;
-        _dial.Small(a, new SpriteLook(id, 0, false), ToolPieces.MiddleAt(shape, y + 18), y + 18, night ?? pale);
+        // The dex wears its save's own art when the player chose that (the pack on the device).
+        _dial.Small(a, new SpriteLook(id, 0, false), ToolPieces.MiddleAt(shape, y + 18), y + 18, night ?? pale,
+            VersionArtSetting.Of(BoxBrowserPage.OpenGame()?.ArtLabel, _viewModel.Save?.Generation ?? 0));
         a.A.Text($"{id:000}", ToolPieces.MiddleAt(shape, y + 39), y + 39, on ? t.Ink : caught ? t.ColdInk : seen ? TouchArt.Soft : t.Faint, align: SKTextAlign.Center, shade: on ? SaveDial.Under : null);
         a.Hit(shape, () => Select(i));
     }

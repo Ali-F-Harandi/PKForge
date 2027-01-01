@@ -34,7 +34,7 @@ public static class CryMenu
                 new($"Which cries: {StyleName(cries.Style)}", IconPath: "generation", Detail: StyleDetail(cries.Style)),
                 new($"Volume: {cries.Volume}%", IconPath: "music"),
                 new(cries.WhileBrowsing ? "While browsing: ON" : "While browsing: OFF", IconPath: "pokedex",
-                    Detail: "When the cursor rests on a Pokémon."),
+                    Detail: "When the cursor rests on a Pokémon, or a summary opens."),
                 new("Hear a cry", IconPath: "play", Detail: "A random Pokémon."),
                 new($"Download all latest cries ({PokemonCries.SizeHint(false)})", IconPath: "download",
                     Detail: latest >= latestTotal ? "All on this device." : $"{latest} of {latestTotal} on this device."),

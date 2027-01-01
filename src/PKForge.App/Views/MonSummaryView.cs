@@ -135,12 +135,13 @@ public sealed class MonSummaryView : ContentView
     /// <summary>Shows a mon (null = the empty-slot card). <paramref name="legalityPending"/>
     /// marks a verdict that is still being computed; <paramref name="caption"/> is the
     /// host's context line ("BANK · BOX 03 · SLOT 04").</summary>
-    public void Show(MonSummary? summary, bool legalityPending = false, string? caption = null, string? emptyText = null)
+    public void Show(MonSummary? summary, bool legalityPending = false, string? caption = null, string? emptyText = null, VersionSprites.Game? worn = null)
     {
         var watch = Stopwatch.StartNew();
-        var sameMon = SameMon(summary, _summary);
+        var sameMon = SameMon(summary, _summary) && worn == _worn;
         if (!sameMon) _wavesUntil = 0; // the waves belong to the cry of the Pokémon that was shown
         _summary = summary;
+        _worn = worn;
         _legalityPending = legalityPending;
         _caption = caption;
         var has = summary is not null;
@@ -515,9 +516,14 @@ public sealed class MonSummaryView : ContentView
         return true;
     }
 
+    /// <summary>The game whose art the shown Pokémon wears (null: the modern art), as its deck told.</summary>
+    private VersionSprites.Game? _worn;
+
     /// <summary>
-    /// Showdown's static front sprite for the exact form (shiny when shiny), trimmed and
-    /// scaled by a whole number so its pixels stay square; PKHeX's art when Showdown has none.
+    /// The Pokémon as its own game drew it when the player wears each game's art (from that game's
+    /// pack, on the device); else Showdown's static front sprite for the exact form (shiny when
+    /// shiny), trimmed and scaled by a whole number so its pixels stay square; PKHeX's art when
+    /// Showdown has none.
     /// </summary>
     private void PaintPokemon(SKCanvas c, float cx, float cy, MonSummary s)
     {
@@ -528,11 +534,20 @@ public sealed class MonSummaryView : ContentView
             EggSprite.Draw(c, new SKRect(cx - 130, cy - 140, cx + 130, cy + 140));
             return;
         }
-        if (!_sprites.TryGetShowdownFront(s.Look, Redraw, out var sprite)) return;
+        SKBitmap? sprite = null;
+        if (_worn is { } game)
+        {
+            // False while it is on its way: the page is told, and asks again with it there.
+            if (!_sprites.TryGetVersionSprite(game, s.Look, Redraw, out sprite)) return;
+        }
         if (sprite is null)
         {
-            sprite = _sprites.GetSprite(s.Look);
-            if (sprite is null) { _sprites.Warm(s.Look, Redraw); return; }
+            if (!_sprites.TryGetShowdownFront(s.Look, Redraw, out sprite)) return;
+            if (sprite is null)
+            {
+                sprite = _sprites.GetSprite(s.Look);
+                if (sprite is null) { _sprites.Warm(s.Look, Redraw); return; }
+            }
         }
         var k = Math.Clamp(MathF.Floor(Math.Min(520f / sprite.Width, 500f / sprite.Height)), 1, 7);
         var w = sprite.Width * k;

@@ -593,9 +593,9 @@ internal sealed partial class SaveDial(ISpriteService sprites, Action redraw)
 
     // ── The Pokémon in the box ─────────────────────────────────────────────
 
-    /// <summary>A Pokémon's own icon in a window's tile.</summary>
-    private float TileMon(ChipArt a, SpriteLook look, float x, float y, SKPaint? shade = null) =>
-        Mon(a, new SlotSummary(0, 0, look.Species, null, look.Shiny, true, look.Form, Traits: look.Traits), x, y, 3, false, shade);
+    /// <summary>A Pokémon's own icon in a window's tile; <paramref name="worn"/> is the game whose art it wears, when each wears its own.</summary>
+    private float TileMon(ChipArt a, SpriteLook look, float x, float y, SKPaint? shade = null, VersionSprites.Game? worn = null) =>
+        Mon(a, new SlotSummary(0, 0, look.Species, null, look.Shiny, true, look.Form, Traits: look.Traits), x, y, 3, false, shade, worn);
 
     /// <summary>A Pokémon's box icon with its visible middle on a point; returns how tall it stands.</summary>
     /// <param name="worn">The game whose art it wears, when each wears its own game's: its front stands in the

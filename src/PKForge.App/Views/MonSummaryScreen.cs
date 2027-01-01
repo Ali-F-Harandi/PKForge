@@ -9,7 +9,8 @@ namespace PKForge.App.Views;
 /// hold a mon, where to start, and how to decode one (optionally with its legality
 /// verdict, which is slower and arrives second). <see cref="Moved"/> lets the host keep
 /// its cursor on the mon being viewed; <see cref="CanEdit"/> offers the X shortcut;
-/// <see cref="Icon"/> draws the box overview the second screen shows meanwhile.
+/// <see cref="Icon"/> draws the box overview the second screen shows meanwhile;
+/// <see cref="Wore"/> tells, per slot, the game whose art that Pokémon wears (null: the modern art).
 /// </summary>
 public sealed record SummaryDeck(
     int Count,
@@ -19,7 +20,8 @@ public sealed record SummaryDeck(
     string Context,
     bool CanEdit = false,
     Action<int>? Moved = null,
-    Func<int, SlotIcon?>? Icon = null);
+    Func<int, SlotIcon?>? Icon = null,
+    Func<int, VersionSprites.Game?>? Wore = null);
 
 /// <summary>How the summary closed: the slot it ended on and whether X asked for the editor.</summary>
 public sealed record SummaryResult(int Slot, bool EditRequested);
@@ -144,9 +146,10 @@ public sealed class MonSummaryScreen : IPadPagingHandler
         bool Wanted() => sequence == _sequence && !_closed;
         try
         {
+            var worn = _deck.Wore?.Invoke(slot);
             if (_full.TryGetValue(slot, out var cached))
             {
-                _view.Show(cached, emptyText: "Nothing here");
+                _view.Show(cached, emptyText: "Nothing here", worn: worn);
                 Cry(cached);
             }
             else
@@ -155,14 +158,14 @@ public sealed class MonSummaryScreen : IPadPagingHandler
                 var quick = await GetAsync(slot, false, Wanted);
                 PerfTrace.Log("screen.load.quick", watch);
                 if (!Wanted()) return;
-                _view.Show(quick, legalityPending: quick is not null, emptyText: "Nothing here");
+                _view.Show(quick, legalityPending: quick is not null, emptyText: "Nothing here", worn: worn);
                 Cry(quick);
                 if (quick is null) return;
                 watch.Restart();
                 var full = await GetAsync(slot, true, Wanted);
                 PerfTrace.Log("screen.load.full", watch);
                 if (!Wanted()) return;
-                _view.Show(full ?? quick);
+                _view.Show(full ?? quick, worn: worn);
             }
             // Warm the neighbours so the next L/R is a single repaint.
             foreach (var direction in new[] { 1, -1 })
@@ -200,11 +203,16 @@ public sealed class MonSummaryScreen : IPadPagingHandler
         }
     }
 
-    /// <summary>Its cry as a Pokémon comes up, as in HOME (the save's era picks the set).</summary>
+    /// <summary>
+    /// Its cry as a Pokémon comes up, as in HOME (the save's era picks the set) — only while cries
+    /// while browsing are on: with them off, a summary opens quietly and the chip (or Y) plays it
+    /// on demand.
+    /// </summary>
     private static void Cry(MonSummary? mon)
     {
         if (mon is null) return;
-        IPlatformApplication.Current?.Services.GetService<CryService>()?.Play(mon.Species, mon.Form, mon.Generation, mon.Traits.Gigantamax, mon.IsEgg);
+        if (IPlatformApplication.Current?.Services.GetService<CryService>() is not { } cries || !cries.WhileBrowsing) return;
+        cries.Play(mon.Species, mon.Form, mon.Generation, mon.Traits.Gigantamax, mon.IsEgg);
     }
 
     private void Step(int direction)

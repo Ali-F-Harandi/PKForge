@@ -191,7 +191,10 @@ internal sealed partial class BankChip
     /// <summary>How large it stands there: whole screen pixels to one of its own; a recent game's model is fitted.</summary>
     private static float StepOf(BankLean l, SKRectI from, bool model)
     {
-        var most = MathF.Min(8, MathF.Floor(4 * MathF.Min(1.6f, l.Split / 196) * l.P.Unit / 3));
+        // How many whole screen pixels one of the sprite's own may take: the older games' small
+        // pixel art needs a lot of them to stand as large as a modern sprite, or the further back
+        // a game is, the tinier its Pokémon stood here.
+        var most = MathF.Min(12, MathF.Floor(8 * MathF.Min(1.6f, l.Split / 196) * l.P.Unit / 3));
         var fit = MathF.Min(2 * (l.Width - 80 - StandOf(l).X) * l.P.Unit / from.Width, (l.Split - 40) * l.P.Unit / from.Height);
         return (model ? MathF.Min(fit, most) * 0.9f : Math.Clamp(MathF.Floor(fit), 1, most)) * 3 / l.P.Unit;
     }
@@ -392,7 +395,9 @@ internal sealed partial class BankChip
                 {
                     var drawn = ChipArt.Bounds(art);
                     var fit = MathF.Min((wide - 12) * l.P.Unit / drawn.Width, room * l.P.Unit / drawn.Height);
-                    c.A.Picture(SpriteImages.Of(art), drawn, mx, y + 3 + room, (fit < 1 ? fit : MathF.Floor(MathF.Min(fit, 4))) * 3 / l.P.Unit, standing: true);
+                    // Whole steps of a screen pixel keep pixel art square, but flooring them left the
+                    // older games' small sprites far under the room: half steps take it as closely.
+                    c.A.Picture(SpriteImages.Of(art), drawn, mx, y + 3 + room, (fit < 1 ? fit : MathF.Min(MathF.Floor(fit * 2) / 2, 6)) * 3 / l.P.Unit, standing: true);
                 }
                 var label = ChipArt.Measure(game.Name) <= wide - 8 ? game.Name : ChipArt.Measure(game.Name.Replace(" / ", "/")) <= wide - 8 ? game.Name.Replace(" / ", "/") : game.Short;
                 c.A.Text(ChipArt.Fit(label, wide - 6), l.E(foot - 8) + x + (wide - 3) / 2, foot - 8, on ? D.Ink : D.ColdInk, align: SKTextAlign.Center, shade: on ? SaveDial.Under : D.Shade);

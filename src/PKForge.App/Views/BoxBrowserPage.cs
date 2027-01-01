@@ -1792,6 +1792,8 @@ public sealed partial class BoxBrowserPage : ContentPage, IPadPagingHandler, IPa
             box == -1 ? "Party" : $"Box {box + 1:00}",
             CanEdit: true,
             Icon: i => i < slots.Count && slots[i].Species is int species ? new SlotIcon(species, slots[i].Form, slots[i].IsShiny, slots[i].HasItem, slots[i].Traits) : null,
+            // Each wears its save's own art when the player chose that (the pack on the device).
+            Wore: _ => VersionArtSetting.Of(OpenGame()?.ArtLabel, _viewModel.Save?.Generation ?? 0),
             Moved: i =>
             {
                 if (_viewModel.BoxIndex != box) return;

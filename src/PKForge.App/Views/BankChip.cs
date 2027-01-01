@@ -803,7 +803,9 @@ internal sealed partial class BankChip(ISpriteService sprites, Action redraw)
     internal static float Step(SKRectI sprite, ChipPage page)
     {
         var fit = MathF.Min((page.Width - page.Window(170) - 6) * 3 / sprite.Width, 186 * 3f / sprite.Height);
-        return sprite.Width > 180 || sprite.Height > 180 ? MathF.Min(fit, 6) * 0.92f : Math.Clamp(MathF.Floor(fit), 2, 6);
+        // The older games' small pixel art may take up to three of its own pixels to one here:
+        // capped at two, it stood two-thirds the height of a modern sprite.
+        return sprite.Width > 180 || sprite.Height > 180 ? MathF.Min(fit, 6) * 0.92f : Math.Clamp(MathF.Floor(fit), 2, 9);
     }
 
     /// <summary>

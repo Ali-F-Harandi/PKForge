@@ -790,7 +790,8 @@ internal sealed partial class SaveDial
                 if (x.Look is { } look)
                 {
                     using var night = x.Dark ? new SKPaint { ColorFilter = SKColorFilter.CreateBlendMode(PksmPaint.Mix(t.Dark, t.Line, 0.35f), SKBlendMode.SrcIn) } : null;
-                    TileMon(a, look, (L(y) + R(y)) / 2, y, night);
+                    // A save's own windows wear its game's art when the player chose that.
+                    TileMon(a, look, (L(y) + R(y)) / 2, y, night, VersionArtSetting.Of(s.Game, s.Generation));
                 }
                 else Ending(a, x, (L(y) + R(y)) / 2, y, on);
                 if (low) a.Text(ChipArt.Fit(x.Value, k1 - k0 - 6), (L(bottom - 8) + R(bottom - 8)) / 2, bottom - 8, on ? t.Ink : x.Dark ? t.Faint : t.Value, align: SKTextAlign.Center, shade: on ? Under : null);

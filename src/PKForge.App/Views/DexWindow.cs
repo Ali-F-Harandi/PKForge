@@ -188,6 +188,7 @@ internal sealed partial class DexWindow : DialWindow
         else facts.Add(("Picked", $"{_picked.Count} of {_missing.Count}"));
         return scene with
         {
+            Game = BoxBrowserPage.OpenGame()?.ArtLabel, Generation = _viewModel.Save?.Generation ?? 0,
             Title = _query.Length > 0 ? "Search" : _gaps ? $"{region?.Name}, missing" : region?.Name ?? "Pokédex",
             Aside = _query.Length > 0 ? $"\"{_query}\", {_shown.Count} found" : _gaps ? $"{here.Count} in no box" : $"{here.Count(id => StateOf(id).Caught)} of {here.Count} caught",
             Look = Chosen is { } id0 ? new SpriteLook(id0, 0, false) : null, Emblem = "art_dex",

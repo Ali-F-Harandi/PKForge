@@ -724,6 +724,8 @@ public sealed partial class BankPage : ContentPage, IPadPagingHandler, IPadRight
             $"Bank · Box {box + 1:00}",
             CanEdit: Allowed(SaveAction.EditMon),
             Icon: slot => entries.TryGetValue(slot, out var e) ? new SlotIcon(e.Info.Species, e.Info.Form, e.Info.Shiny, _facts.HeldItem(e) != 0, e.Info.Traits ?? default) : null,
+            // Each wears the art of the game it came from when the player chose that.
+            Wore: slot => entries.TryGetValue(slot, out var e) ? VersionArtSetting.Of(e.Info.SourceName, e.Info.Generation) : null,
             Moved: slot =>
             {
                 if (_boxIndex != box) return;
